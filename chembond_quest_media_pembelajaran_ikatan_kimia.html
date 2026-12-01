@@ -1,0 +1,2150 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ChemBond Quest: Petualangan Ikatan Kimia</title>
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Fredoka untuk judul ceria & Quicksand/Inter untuk keterbacaan -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Canvas Confetti untuk efek kemenangan -->
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['Fredoka', 'sans-serif'],
+            sans: ['Quicksand', 'sans-serif'],
+          },
+          animation: {
+            'float': 'float 3s ease-in-out infinite',
+            'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+            'bounce-short': 'bounce 0.5s ease-in-out 2',
+          },
+          keyframes: {
+            float: {
+              '0%, 100%': { transform: 'translateY(0)' },
+              '50%': { transform: 'translateY(-8px)' },
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      font-family: 'Quicksand', sans-serif;
+      background: linear-gradient(135deg, #EEF2FF 0%, #F5F3FF 50%, #FDF2F8 100%);
+      min-height: 100vh;
+    }
+    h1, h2, h3, .font-display {
+      font-family: 'Fredoka', sans-serif;
+    }
+    /* Animasi orbit elektron */
+    @keyframes spinSlow {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .orbit-spin {
+      animation: spinSlow 14s linear infinite;
+      transform-origin: center;
+    }
+    /* Animasi perpindahan elektron pada simulasi ionik */
+    .electron-dot {
+      transition: all 0.9s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    /* Custom scrollbar */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #c7d2fe;
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #818cf8;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased selection:bg-indigo-200 selection:text-indigo-900 pb-16">
+
+  <!-- Toast / Notification Banner (Pengganti alert) -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Panel Kontrol Musik & Vibe BGM -->
+  <div id="audio-panel" class="fixed top-20 right-4 z-50 hidden w-72 sm:w-80 rounded-3xl bg-white/95 backdrop-blur-lg border border-indigo-200 shadow-2xl p-4 space-y-3.5 text-slate-800">
+    <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+      <div class="flex items-center gap-2">
+        <span class="w-8 h-8 rounded-xl bg-gradient-to-tr from-indigo-600 to-pink-500 text-white flex items-center justify-center shadow-sm">
+          <i data-lucide="music" class="w-4 h-4"></i>
+        </span>
+        <div>
+          <h4 class="font-display font-bold text-sm text-slate-900 leading-tight">Studio Audio & BGM</h4>
+          <p class="text-[11px] text-slate-500 font-semibold">Multi-Track Synth Sequencer</p>
+        </div>
+      </div>
+      <button onclick="toggleAudioPanel(false)" class="p-1.5 rounded-xl hover:bg-slate-100 text-slate-500 transition" title="Tutup Panel Audio">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+    </div>
+
+    <!-- Play/Pause BGM & Beat Visualizer -->
+    <div class="flex items-center justify-between gap-2 bg-indigo-50/80 border border-indigo-100 rounded-2xl p-2.5">
+      <button id="bgm-play-btn" onclick="toggleBGM()" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-display font-bold text-xs shadow-sm transition active:scale-95">
+        <i id="bgm-play-icon" data-lucide="pause" class="w-3.5 h-3.5"></i>
+        <span id="bgm-play-label">Pause BGM</span>
+      </button>
+
+      <!-- Mini Beat Visualizer -->
+      <div class="flex items-end gap-1 h-7 px-2" aria-hidden="true">
+        <span class="beat-bar w-1.5 h-2 rounded-full bg-indigo-500 transition-all duration-75"></span>
+        <span class="beat-bar w-1.5 h-4 rounded-full bg-purple-500 transition-all duration-75"></span>
+        <span class="beat-bar w-1.5 h-3 rounded-full bg-pink-500 transition-all duration-75"></span>
+        <span class="beat-bar w-1.5 h-5 rounded-full bg-amber-500 transition-all duration-75"></span>
+        <span class="beat-bar w-1.5 h-2 rounded-full bg-emerald-500 transition-all duration-75"></span>
+      </div>
+    </div>
+
+    <!-- Pemilih Vibe Musik Latar -->
+    <div class="space-y-1.5">
+      <div class="flex items-center justify-between">
+        <label class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Vibe Musik Latar</label>
+        <span id="auto-vibe-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">Auto-Boost Aktif</span>
+      </div>
+      <div class="grid grid-cols-3 gap-1.5">
+        <button onclick="setMusicVibe('arcade', true)" id="vibe-btn-arcade" class="vibe-btn p-2 rounded-xl border-2 border-indigo-600 bg-indigo-50 text-center transition">
+          <span class="block font-display font-bold text-xs text-indigo-800">Arcade Boost</span>
+          <span class="block text-[10px] text-indigo-600">Upbeat • 132 BPM</span>
+        </button>
+        <button onclick="setMusicVibe('synthlab', true)" id="vibe-btn-synthlab" class="vibe-btn p-2 rounded-xl border-2 border-slate-200 hover:border-purple-300 text-center transition">
+          <span class="block font-display font-bold text-xs text-slate-800">Synth Lab</span>
+          <span class="block text-[10px] text-slate-500">Groovy • 118 BPM</span>
+        </button>
+        <button onclick="setMusicVibe('boss', true)" id="vibe-btn-boss" class="vibe-btn p-2 rounded-xl border-2 border-slate-200 hover:border-rose-300 text-center transition">
+          <span class="block font-display font-bold text-xs text-slate-800">Boss Battle</span>
+          <span class="block text-[10px] text-slate-500">Adrenalin • 146 BPM</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Kontrol Volume Master -->
+    <div class="space-y-1">
+      <div class="flex items-center justify-between text-xs font-bold">
+        <span class="text-slate-600 flex items-center gap-1"><i data-lucide="sliders" class="w-3.5 h-3.5 text-indigo-600"></i> Volume Utama</span>
+        <span id="volume-percent" class="text-indigo-700 font-display">65%</span>
+      </div>
+      <input id="master-volume-slider" type="range" min="0" max="100" value="65" oninput="setMasterVolume(this.value)"
+        class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600">
+    </div>
+
+    <!-- Toggle Efek Suara (SFX) -->
+    <div class="flex items-center justify-between pt-1 border-t border-slate-100">
+      <span class="text-xs font-bold text-slate-700">Efek Suara Aksi (SFX)</span>
+      <button id="sfx-toggle" onclick="toggleAudio()"
+        class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-xs transition active:scale-95">
+        <i id="sfx-icon" data-lucide="volume-2" class="w-3.5 h-3.5"></i>
+        <span id="sfx-label">SFX Aktif</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- HEADER & IDENTITAS -->
+  <header class="sticky top-0 z-40 bg-white/85 backdrop-blur-md border-b border-indigo-100 shadow-sm">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand / Judul -->
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-indigo-600 via-purple-600 to-pink-500 flex items-center justify-center text-white shadow-md shadow-indigo-200 animate-float">
+          <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <circle cx="12" cy="12" r="3" fill="currentColor"/>
+            <ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(30 12 12)"/>
+            <ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(150 12 12)"/>
+            <ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(90 12 12)"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold bg-gradient-to-r from-indigo-700 via-purple-700 to-pink-600 bg-clip-text text-transparent leading-tight">
+            ChemBond Quest
+          </h1>
+          <p class="text-xs font-semibold text-slate-500">Petualangan Ikatan Kimia • Kelas X SMA</p>
+        </div>
+      </div>
+
+      <!-- Status Gamifikasi: XP & Audio Toggle -->
+      <div class="flex items-center gap-2 sm:gap-3">
+        <!-- Indikator Level & XP -->
+        <div class="flex items-center gap-2 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-2xl shadow-sm">
+          <div class="w-7 h-7 rounded-xl bg-amber-400 text-white flex items-center justify-center font-display font-bold text-sm shadow-inner">
+            <i data-lucide="sparkles" class="w-4 h-4"></i>
+          </div>
+          <div class="leading-none">
+        <!-- Tombol Buka Studio Audio & Visualizer -->
+        <button id="audio-panel-btn" onclick="toggleAudioPanel()" title="Buka Kontrol Musik & Efek Suara"
+          class="flex items-center gap-2 px-3 py-2 rounded-2xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-xs sm:text-sm transition active:scale-95">
+          <div class="flex items-end gap-0.5 h-4" aria-hidden="true">
+            <span class="header-beat w-1 h-2 rounded-full bg-indigo-600 transition-all duration-75"></span>
+            <span class="header-beat w-1 h-3.5 rounded-full bg-purple-600 transition-all duration-75"></span>
+            <span class="header-beat w-1 h-2.5 rounded-full bg-pink-500 transition-all duration-75"></span>
+          </div>
+          <span class="hidden sm:inline" id="current-vibe-label">Arcade Boost</span>
+          <i data-lucide="chevron-down" class="w-3.5 h-3.5"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- NAVIGASI TAB UTAMA -->
+    <nav class="max-w-6xl mx-auto px-4 pb-2 pt-1">
+      <div class="grid grid-cols-3 gap-2 bg-slate-100/90 p-1.5 rounded-2xl">
+        <button onclick="switchTab('tujuan')" id="tab-btn-tujuan"
+          class="tab-btn flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl font-display font-semibold text-xs sm:text-sm transition-all bg-white text-indigo-700 shadow-sm">
+          <i data-lucide="target" class="w-4 h-4 text-pink-500"></i>
+          <span>1. Misi Belajar</span>
+        </button>
+        <button onclick="switchTab('materi')" id="tab-btn-materi"
+          class="tab-btn flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl font-display font-semibold text-xs sm:text-sm transition-all text-slate-600 hover:text-indigo-600">
+          <i data-lucide="atom" class="w-4 h-4 text-indigo-500"></i>
+          <span>2. Materi & Lab</span>
+        </button>
+        <button onclick="switchTab('game')" id="tab-btn-game"
+          class="tab-btn flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl font-display font-semibold text-xs sm:text-sm transition-all text-slate-600 hover:text-indigo-600">
+          <i data-lucide="gamepad-2" class="w-4 h-4 text-emerald-500"></i>
+          <span>3. Bond Master</span>
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <!-- KONTEN UTAMA -->
+  <main class="max-w-6xl mx-auto px-4 pt-6">
+
+    <!-- ========================================================= -->
+    <!-- BAGIAN 1: TUJUAN PEMBELAJARAN (MISI BELAJAR)              -->
+    <!-- ========================================================= -->
+    <section id="section-tujuan" class="space-y-6 animate-fadeIn">
+      <!-- Hero Banner -->
+      <div class="relative overflow-hidden rounded-3xl bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-500 text-white p-6 sm:p-8 shadow-xl shadow-indigo-200/60">
+        <div class="relative z-10 max-w-2xl space-y-3">
+          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/20 backdrop-blur-sm text-xs font-bold tracking-wide">
+            <i data-lucide="compass" class="w-3.5 h-3.5"></i> PETA PETUALANGAN KIMIA X
+          </span>
+          <h2 class="text-2xl sm:text-4xl font-bold leading-tight">
+            Mengapa Atom-Atom Saling Berikatan?
+          </h2>
+          <p class="text-indigo-100 text-sm sm:text-base font-medium leading-relaxed">
+            Di alam semesta, hampir tidak ada atom yang suka sendirian (kecuali Gas Mulia!). Mereka saling memberi, menerima, atau berbagi elektron demi mencapai kestabilan. Yuk, selesaikan 4 misi belajar di bawah ini untuk mengumpulkan XP!
+          </p>
+          <div class="pt-2 flex flex-wrap gap-3">
+            <button onclick="switchTab('materi')" class="px-5 py-2.5 rounded-2xl bg-white text-indigo-700 font-display font-bold text-sm shadow-md hover:bg-indigo-50 transition active:scale-95 flex items-center gap-2">
+              Mulai Jelajahi Materi <i data-lucide="arrow-right" class="w-4 h-4"></i>
+            </button>
+            <button onclick="switchTab('game')" class="px-5 py-2.5 rounded-2xl bg-indigo-900/40 hover:bg-indigo-900/60 border border-white/30 text-white font-display font-bold text-sm transition active:scale-95 flex items-center gap-2">
+              Langsung Tantangan Kuis <i data-lucide="zap" class="w-4 h-4 text-amber-300"></i>
+            </button>
+          </div>
+        </div>
+        <!-- Dekorasi Molekul SVG -->
+        <svg class="hidden md:block absolute right-6 top-1/2 -translate-y-1/2 w-56 h-56 text-white/15 pointer-events-none" viewBox="0 0 200 200" fill="currentColor">
+          <circle cx="100" cy="100" r="28"/>
+          <circle cx="40" cy="55" r="16"/>
+          <circle cx="165" cy="60" r="18"/>
+          <circle cx="145" cy="160" r="20"/>
+          <line x1="100" y1="100" x2="40" y2="55" stroke="currentColor" stroke-width="8"/>
+          <line x1="100" y1="100" x2="165" y2="60" stroke="currentColor" stroke-width="8"/>
+          <line x1="100" y1="100" x2="145" y2="160" stroke="currentColor" stroke-width="8"/>
+        </svg>
+      </div>
+
+      <!-- Progress Bar Misi -->
+      <div class="bg-white rounded-3xl p-5 sm:p-6 border border-indigo-100 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+              <i data-lucide="check-circle-2" class="w-5 h-5 text-emerald-500"></i>
+              Checklist Misi Pembelajaran
+            </h3>
+            <p class="text-xs sm:text-sm text-slate-500">Centang setiap misi setelah kamu mempelajarinya untuk mendapatkan bonus +25 XP per misi!</p>
+          </div>
+          <span id="mission-counter" class="px-3 py-1 rounded-full bg-indigo-100 text-indigo-700 font-display font-bold text-xs sm:text-sm">
+            0 / 4 Misi Selesai
+          </span>
+        </div>
+
+        <!-- Bar -->
+        <div class="w-full h-3.5 bg-slate-100 rounded-full overflow-hidden mb-6">
+          <div id="mission-progress-bar" class="h-full bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+        </div>
+
+        <!-- Daftar 4 Tujuan Pembelajaran -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="mission-list">
+          <!-- Item 1 -->
+          <label class="mission-card cursor-pointer group flex items-start gap-4 p-4 rounded-2xl border-2 border-slate-100 hover:border-indigo-300 bg-slate-50/60 hover:bg-white transition-all">
+            <input type="checkbox" class="mission-checkbox mt-1 w-5 h-5 rounded-lg accent-indigo-600 cursor-pointer" data-id="1" onchange="toggleMission(this)">
+            <div class="space-y-1">
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 font-bold text-[11px]">MISI 1</span>
+                <h4 class="font-display font-bold text-slate-800 group-hover:text-indigo-700 transition">Kestabilan Unsur (Oktet & Duplet)</h4>
+              </div>
+              <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                Menganalisis kecenderungan suatu unsur untuk mencapai kestabilan seperti konfigurasi elektron gas mulia dengan cara melepas atau menangkap elektron.
+              </p>
+            </div>
+          </label>
+
+          <!-- Item 2 -->
+          <label class="mission-card cursor-pointer group flex items-start gap-4 p-4 rounded-2xl border-2 border-slate-100 hover:border-indigo-300 bg-slate-50/60 hover:bg-white transition-all">
+            <input type="checkbox" class="mission-checkbox mt-1 w-5 h-5 rounded-lg accent-indigo-600 cursor-pointer" data-id="2" onchange="toggleMission(this)">
+            <div class="space-y-1">
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded-md bg-pink-100 text-pink-800 font-bold text-[11px]">MISI 2</span>
+                <h4 class="font-display font-bold text-slate-800 group-hover:text-indigo-700 transition">Pembentukan Ikatan Ion</h4>
+              </div>
+              <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                Menjelaskan proses serah-terima elektron antara atom logam (kation) dan nonlogam (anion) serta menuliskan rumus kimia senyawa ionik.
+              </p>
+            </div>
+          </label>
+
+          <!-- Item 3 -->
+          <label class="mission-card cursor-pointer group flex items-start gap-4 p-4 rounded-2xl border-2 border-slate-100 hover:border-indigo-300 bg-slate-50/60 hover:bg-white transition-all">
+            <input type="checkbox" class="mission-checkbox mt-1 w-5 h-5 rounded-lg accent-indigo-600 cursor-pointer" data-id="3" onchange="toggleMission(this)">
+            <div class="space-y-1">
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded-md bg-sky-100 text-sky-800 font-bold text-[11px]">MISI 3</span>
+                <h4 class="font-display font-bold text-slate-800 group-hover:text-indigo-700 transition">Ikatan Kovalen & Struktur Lewis</h4>
+              </div>
+              <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                Membedakan ikatan kovalen tunggal, rangkap dua, rangkap tiga, dan kovalen koordinasi melalui pemakaian pasangan elektron bersama (struktur Lewis).
+              </p>
+            </div>
+          </label>
+
+          <!-- Item 4 -->
+          <label class="mission-card cursor-pointer group flex items-start gap-4 p-4 rounded-2xl border-2 border-slate-100 hover:border-indigo-300 bg-slate-50/60 hover:bg-white transition-all">
+            <input type="checkbox" class="mission-checkbox mt-1 w-5 h-5 rounded-lg accent-indigo-600 cursor-pointer" data-id="4" onchange="toggleMission(this)">
+            <div class="space-y-1">
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 font-bold text-[11px]">MISI 4</span>
+                <h4 class="font-display font-bold text-slate-800 group-hover:text-indigo-700 transition">Ikatan Logam & Sifat Fisis Zat</h4>
+              </div>
+              <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                Menghubungkan jenis ikatan kimia (ion, kovalen polar/nonpolar, dan logam) dengan sifat fisis zat seperti titik leleh dan daya hantar listrik.
+              </p>
+            </div>
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- BAGIAN 2: RANGKUMAN MATERI & SIMULATOR INTERAKTIF         -->
+    <!-- ========================================================= -->
+    <section id="section-materi" class="hidden space-y-6">
+      <!-- Sub-navigasi topik materi -->
+      <div class="flex flex-wrap gap-2 bg-white p-2 rounded-2xl border border-indigo-100 shadow-sm">
+        <button onclick="switchTopic('kestabilan')" id="topic-btn-kestabilan" class="topic-btn px-4 py-2 rounded-xl font-display font-semibold text-xs sm:text-sm bg-indigo-600 text-white shadow-sm transition">
+          1. Kestabilan Unsur
+        </button>
+        <button onclick="switchTopic('ion')" id="topic-btn-ion" class="topic-btn px-4 py-2 rounded-xl font-display font-semibold text-xs sm:text-sm text-slate-600 hover:bg-indigo-50 transition">
+          2. Simulator Ikatan Ion
+        </button>
+        <button onclick="switchTopic('kovalen')" id="topic-btn-kovalen" class="topic-btn px-4 py-2 rounded-xl font-display font-semibold text-xs sm:text-sm text-slate-600 hover:bg-indigo-50 transition">
+          3. Lab Struktur Lewis (Kovalen)
+        </button>
+        <button onclick="switchTopic('logam')" id="topic-btn-logam" class="topic-btn px-4 py-2 rounded-xl font-display font-semibold text-xs sm:text-sm text-slate-600 hover:bg-indigo-50 transition">
+          4. Ikatan Logam & Sifat Fisis
+        </button>
+      </div>
+
+      <!-- TOPIK 1: KESTABILAN UNSUR -->
+      <div id="topic-kestabilan" class="topic-panel space-y-5">
+        <div class="bg-white rounded-3xl p-6 border border-indigo-100 shadow-sm space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-xl sm:text-2xl font-bold text-indigo-900">Aturan Oktet & Duplet (Kestabilan Unsur)</h3>
+            <span class="px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-bold">Konsep Dasar</span>
+          </div>
+          <p class="text-sm sm:text-base text-slate-600 leading-relaxed">
+            Unsur-unsur golongan VIIIA (<strong>Gas Mulia</strong>: He, Ne, Ar, Kr, Xe, Rn) sangat stabil dan sukar bereaksi karena kulit terluarnya sudah penuh berisi <strong>8 elektron (Oktet)</strong>, kecuali Helium (He) yang berisi <strong>2 elektron (Duplet)</strong>. Unsur lain berusaha meniru konfigurasi gas mulia dengan cara:
+          </p>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="p-4 rounded-2xl bg-pink-50 border border-pink-200">
+              <h4 class="font-display font-bold text-pink-800 flex items-center gap-2 mb-1">
+                <span class="w-6 h-6 rounded-full bg-pink-500 text-white text-xs flex items-center justify-center">+</span>
+                Unsur Logam (Golongan IA, IIA, IIIA)
+              </h4>
+              <p class="text-xs sm:text-sm text-pink-900/80">
+                Memiliki <strong>1, 2, atau 3 elektron valensi</strong>. Lebih mudah <strong>melepaskan elektron</strong> membentuk ion positif (<strong>Kation</strong>).
+              </p>
+            </div>
+            <div class="p-4 rounded-2xl bg-sky-50 border border-sky-200">
+              <h4 class="font-display font-bold text-sky-800 flex items-center gap-2 mb-1">
+                <span class="w-6 h-6 rounded-full bg-sky-500 text-white text-xs flex items-center justify-center">-</span>
+                Unsur Nonlogam (Golongan VA, VIA, VIIA)
+              </h4>
+              <p class="text-xs sm:text-sm text-sky-900/80">
+                Memiliki <strong>5, 6, atau 7 elektron valensi</strong>. Lebih mudah <strong>menangkap elektron</strong> membentuk ion negatif (<strong>Anion</strong>).
+              </p>
+            </div>
+          </div>
+
+          <!-- Kartu Unsur Interaktif -->
+          <div class="pt-3">
+            <h4 class="font-display font-bold text-slate-800 mb-2 flex items-center gap-2">
+              <i data-lucide="mouse-pointer-click" class="w-4 h-4 text-indigo-600"></i>
+              Klik Kartu Unsur untuk Melihat Cara Mencapai Kestabilan:
+            </h4>
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3" id="element-cards-container">
+              <!-- Diisi via JS -->
+            </div>
+            <!-- Detail Kartu Terpilih -->
+            <div id="element-detail-box" class="mt-4 p-4 rounded-2xl bg-indigo-50/80 border border-indigo-200 text-sm text-indigo-950 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+              <div>
+                <span class="font-bold text-indigo-700">Tip Interaktif:</span> Klik salah satu kartu unsur di atas (Logam berwarna pink, Nonlogam berwarna biru) untuk menganalisis konfigurasi elektron dan ion yang terbentuk!
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TOPIK 2: SIMULATOR IKATAN ION -->
+      <div id="topic-ion" class="topic-panel hidden space-y-5">
+        <div class="bg-white rounded-3xl p-6 border border-indigo-100 shadow-sm space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-xl sm:text-2xl font-bold text-indigo-900">Simulator Pembentukan Ikatan Ion</h3>
+              <p class="text-xs sm:text-sm text-slate-500">Ikatan ion terjadi akibat gaya elektrostatis antara ion positif (kation) dan ion negatif (anion) setelah serah-terima elektron.</p>
+            </div>
+            <!-- Pilihan Senyawa Ion -->
+            <div class="flex gap-2 bg-slate-100 p-1 rounded-xl">
+              <button onclick="setIonMolecule('NaCl')" id="btn-ion-NaCl" class="px-3 py-1.5 rounded-lg font-display font-bold text-xs bg-indigo-600 text-white shadow-sm">
+                NaCl (Garam Dapur)
+              </button>
+              <button onclick="setIonMolecule('MgO')" id="btn-ion-MgO" class="px-3 py-1.5 rounded-lg font-display font-bold text-xs text-slate-600 hover:bg-white">
+                MgO (Magnesium Oksida)
+              </button>
+            </div>
+          </div>
+
+          <!-- Area Visualisasi Interaktif Atom -->
+          <div class="relative rounded-3xl bg-gradient-to-b from-slate-900 to-indigo-950 text-white p-6 overflow-hidden">
+            <div class="grid grid-cols-1 md:grid-cols-3 items-center gap-6 text-center">
+              <!-- Atom Logam (Kiri) -->
+              <div class="flex flex-col items-center">
+                <span id="ion-metal-badge" class="px-3 py-1 rounded-full bg-pink-500/20 border border-pink-400/40 text-pink-300 text-xs font-bold mb-3">
+                  Logam • Golongan IA
+                </span>
+                <div class="relative w-36 h-36 flex items-center justify-center">
+                  <!-- Lintasan kulit luar -->
+                  <div id="metal-shell" class="w-32 h-32 rounded-full border-2 border-dashed border-pink-400/60 flex items-center justify-center transition-all duration-700">
+                    <div id="metal-core" class="w-16 h-16 rounded-full bg-gradient-to-br from-pink-500 to-rose-600 flex flex-col items-center justify-center shadow-lg shadow-pink-500/40 font-display">
+                      <span id="metal-symbol" class="text-xl font-bold">Na</span>
+                      <span id="metal-config" class="text-[10px] text-pink-100">2, 8, 1</span>
+                    </div>
+                  </div>
+                  <!-- Elektron yang akan ditransfer -->
+                  <div id="transfer-e1" class="electron-dot absolute right-2 top-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-amber-300 shadow-[0_0_12px_#fcd34d] flex items-center justify-center text-[9px] font-bold text-slate-900">
+                    e⁻
+                  </div>
+                  <div id="transfer-e2" class="electron-dot hidden absolute right-4 top-6 w-4 h-4 rounded-full bg-amber-300 shadow-[0_0_12px_#fcd34d] flex items-center justify-center text-[9px] font-bold text-slate-900">
+                    e⁻
+                  </div>
+                </div>
+                <p id="metal-status" class="mt-2 text-xs text-pink-200 font-semibold">Atom Netral (11p⁺, 11e⁻)</p>
+              </div>
+
+              <!-- Kontrol Tengah & Penjelasan Proses -->
+              <div class="flex flex-col items-center justify-center space-y-4 z-10">
+                <div id="ion-equation" class="px-4 py-2 rounded-2xl bg-white/10 backdrop-blur-sm border border-white/15 font-display text-base sm:text-lg font-bold text-amber-300">
+                  Na + Cl → ?
+                </div>
+                <p id="ion-narration" class="text-xs sm:text-sm text-indigo-100 leading-relaxed">
+                  Atom <strong>Na</strong> memiliki 1 elektron valensi, sedangkan <strong>Cl</strong> memiliki 7 elektron valensi. Klik tombol di bawah untuk mentransfer elektron!
+                </p>
+                <div class="flex gap-2">
+                  <button id="btn-transfer-electron" onclick="triggerElectronTransfer()" class="px-5 py-2.5 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-slate-950 font-display font-bold text-sm shadow-lg shadow-amber-500/30 transition active:scale-95 flex items-center gap-2">
+                    <i data-lucide="zap" class="w-4 h-4"></i> Transfer Elektron
+                  </button>
+                  <button onclick="resetIonSim()" class="px-3.5 py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 text-white font-display font-bold text-sm transition" title="Ulangi Simulasi">
+                    <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Atom Nonlogam (Kanan) -->
+              <div class="flex flex-col items-center">
+                <span id="ion-nonmetal-badge" class="px-3 py-1 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-300 text-xs font-bold mb-3">
+                  Nonlogam • Golongan VIIA
+                </span>
+                <div class="relative w-36 h-36 flex items-center justify-center">
+                  <div id="nonmetal-shell" class="w-32 h-32 rounded-full border-2 border-dashed border-sky-400/60 flex items-center justify-center transition-all duration-700">
+                    <div id="nonmetal-core" class="w-16 h-16 rounded-full bg-gradient-to-br from-sky-500 to-blue-600 flex flex-col items-center justify-center shadow-lg shadow-sky-500/40 font-display">
+                      <span id="nonmetal-symbol" class="text-xl font-bold">Cl</span>
+                      <span id="nonmetal-config" class="text-[10px] text-sky-100">2, 8, 7</span>
+                    </div>
+                  </div>
+                  <!-- Slot penerima elektron -->
+                  <div id="slot-e1" class="absolute left-2 top-1/2 -translate-y-1/2 w-4 h-4 rounded-full border border-dashed border-amber-300/70"></div>
+                  <div id="slot-e2" class="hidden absolute left-4 top-6 w-4 h-4 rounded-full border border-dashed border-amber-300/70"></div>
+                </div>
+                <p id="nonmetal-status" class="mt-2 text-xs text-sky-200 font-semibold">Atom Netral (17p⁺, 17e⁻)</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TOPIK 3: IKATAN KOVALEN & LAB STRUKTUR LEWIS -->
+      <div id="topic-kovalen" class="topic-panel hidden space-y-5">
+        <div class="bg-white rounded-3xl p-6 border border-indigo-100 shadow-sm space-y-5">
+          <div>
+            <h3 class="text-xl sm:text-2xl font-bold text-indigo-900">Ikatan Kovalen & Visualisasi Struktur Lewis</h3>
+            <p class="text-xs sm:text-sm text-slate-600 mt-1">
+              Terjadi antara sesama atom <strong>nonlogam</strong> melalui <strong>pemakaian pasangan elektron bersama</strong> agar masing-masing atom memenuhi aturan oktet/duplet.
+            </p>
+          </div>
+
+          <!-- Pemilih Molekul Kovalen -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <button onclick="selectLewis('H2O')" id="lewis-btn-H2O" class="lewis-btn p-3 rounded-2xl border-2 border-indigo-600 bg-indigo-50 text-left transition">
+              <span class="text-[11px] font-bold text-indigo-600 block">Kovalen Tunggal</span>
+              <span class="font-display font-bold text-base text-slate-900">H₂O (Air)</span>
+            </button>
+            <button onclick="selectLewis('O2')" id="lewis-btn-O2" class="lewis-btn p-3 rounded-2xl border-2 border-slate-200 hover:border-indigo-300 text-left transition">
+              <span class="text-[11px] font-bold text-purple-600 block">Kovalen Rangkap 2</span>
+              <span class="font-display font-bold text-base text-slate-900">O₂ (Oksigen)</span>
+            </button>
+            <button onclick="selectLewis('N2')" id="lewis-btn-N2" class="lewis-btn p-3 rounded-2xl border-2 border-slate-200 hover:border-indigo-300 text-left transition">
+              <span class="text-[11px] font-bold text-pink-600 block">Kovalen Rangkap 3</span>
+              <span class="font-display font-bold text-base text-slate-900">N₂ (Nitrogen)</span>
+            </button>
+            <button onclick="selectLewis('NH4')" id="lewis-btn-NH4" class="lewis-btn p-3 rounded-2xl border-2 border-slate-200 hover:border-indigo-300 text-left transition">
+              <span class="text-[11px] font-bold text-amber-600 block">Kovalen Koordinasi</span>
+              <span class="font-display font-bold text-base text-slate-900">NH₄⁺ (Amonium)</span>
+            </button>
+          </div>
+
+          <!-- Canvas SVG Struktur Lewis -->
+          <div class="grid grid-cols-1 lg:grid-cols-5 gap-5 items-center bg-slate-50 rounded-3xl p-5 border border-slate-200/80">
+            <div class="lg:col-span-3 flex items-center justify-center bg-white rounded-2xl p-4 border border-slate-100 shadow-inner min-h-[240px]" id="lewis-svg-container">
+              <!-- Diisi via JS -->
+            </div>
+            <div class="lg:col-span-2 space-y-3" id="lewis-info-panel">
+              <!-- Diisi via JS -->
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TOPIK 4: IKATAN LOGAM & PERBANDINGAN SIFAT FISIS -->
+      <div id="topic-logam" class="topic-panel hidden space-y-5">
+        <div class="bg-white rounded-3xl p-6 border border-indigo-100 shadow-sm space-y-5">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-5 items-center">
+            <div class="md:col-span-2 space-y-2">
+              <span class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold">Model Lautan Elektron</span>
+              <h3 class="text-xl sm:text-2xl font-bold text-indigo-900">Ikatan Logam</h3>
+              <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                Pada kristal logam (seperti Fe, Cu, Au), atom-atom logam melepaskan elektron valensinya sehingga membentuk <strong>kation logam yang dikelilingi oleh "lautan elektron"</strong> yang bergerak bebas. Elektron bebas inilah yang menyebabkan logam mengilap, dapat ditempa (tidak rapuh), serta menghantarkan listrik dan panas dengan sangat baik!
+              </p>
+            </div>
+            <!-- Ilustrasi SVG Lautan Elektron -->
+            <div class="bg-gradient-to-br from-amber-50 to-orange-100 rounded-2xl p-4 border border-amber-200 flex flex-col items-center">
+              <svg viewBox="0 0 180 110" class="w-full max-w-[200px] h-auto">
+                <!-- Kation Logam -->
+                <circle cx="40" cy="35" r="16" fill="#f59e0b"/><text x="40" y="40" text-anchor="middle" fill="white" font-size="12" font-weight="bold">+</text>
+                <circle cx="90" cy="35" r="16" fill="#f59e0b"/><text x="90" y="40" text-anchor="middle" fill="white" font-size="12" font-weight="bold">+</text>
+                <circle cx="140" cy="35" r="16" fill="#f59e0b"/><text x="140" y="40" text-anchor="middle" fill="white" font-size="12" font-weight="bold">+</text>
+                <circle cx="40" cy="80" r="16" fill="#f59e0b"/><text x="40" y="85" text-anchor="middle" fill="white" font-size="12" font-weight="bold">+</text>
+                <circle cx="90" cy="80" r="16" fill="#f59e0b"/><text x="90" y="85" text-anchor="middle" fill="white" font-size="12" font-weight="bold">+</text>
+                <circle cx="140" cy="80" r="16" fill="#f59e0b"/><text x="140" y="85" text-anchor="middle" fill="white" font-size="12" font-weight="bold">+</text>
+                <!-- Elektron bebas -->
+                <circle cx="65" cy="20" r="4" fill="#2563eb"/>
+                <circle cx="115" cy="55" r="4" fill="#2563eb"/>
+                <circle cx="20" cy="60" r="4" fill="#2563eb"/>
+                <circle cx="68" cy="62" r="4" fill="#2563eb"/>
+                <circle cx="162" cy="58" r="4" fill="#2563eb"/>
+                <circle cx="115" cy="96" r="4" fill="#2563eb"/>
+              </svg>
+              <span class="text-[11px] font-bold text-amber-900 mt-1">Kation Logam (+) dalam Lautan e⁻ (•)</span>
+            </div>
+          </div>
+
+          <!-- Tabel Perbandingan Sifat Fisis -->
+          <div class="space-y-2 pt-2">
+            <h4 class="font-display font-bold text-slate-800">Tabel Perbandingan Sifat Fisis Senyawa</h4>
+            <div class="overflow-x-auto rounded-2xl border border-slate-200">
+              <table class="w-full text-left border-collapse text-xs sm:text-sm">
+                <thead>
+                  <tr class="bg-indigo-600 text-white font-display">
+                    <th class="p-3">Sifat Fisis</th>
+                    <th class="p-3">Senyawa Ion</th>
+                    <th class="p-3">Kovalen Polar</th>
+                    <th class="p-3">Kovalen Nonpolar</th>
+                    <th class="p-3">Ikatan Logam</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200 bg-white">
+                  <tr class="hover:bg-slate-50">
+                    <td class="p-3 font-bold text-slate-800">Titik Leleh & Didih</td>
+                    <td class="p-3 text-emerald-700 font-semibold">Tinggi</td>
+                    <td class="p-3 text-amber-700">Rendah – Sedang</td>
+                    <td class="p-3 text-rose-700">Sangat Rendah</td>
+                    <td class="p-3 text-emerald-700 font-semibold">Umumnya Tinggi</td>
+                  </tr>
+                  <tr class="hover:bg-slate-50">
+                    <td class="p-3 font-bold text-slate-800">Daya Hantar (Padatan)</td>
+                    <td class="p-3 text-rose-600 font-semibold">Isolator (Tidak)</td>
+                    <td class="p-3 text-rose-600">Isolator</td>
+                    <td class="p-3 text-rose-600">Isolator</td>
+                    <td class="p-3 text-emerald-700 font-bold">Konduktor Baik</td>
+                  </tr>
+                  <tr class="hover:bg-slate-50">
+                    <td class="p-3 font-bold text-slate-800">Daya Hantar (Lelehan)</td>
+                    <td class="p-3 text-emerald-700 font-semibold">Konduktor</td>
+                    <td class="p-3 text-rose-600">Isolator</td>
+                    <td class="p-3 text-rose-600">Isolator</td>
+                    <td class="p-3 text-emerald-700 font-bold">Konduktor Baik</td>
+                  </tr>
+                  <tr class="hover:bg-slate-50">
+                    <td class="p-3 font-bold text-slate-800">Daya Hantar (Larutan Air)</td>
+                    <td class="p-3 text-emerald-700 font-semibold">Konduktor</td>
+                    <td class="p-3 text-emerald-700 font-semibold">Konduktor (Terionisasi)</td>
+                    <td class="p-3 text-rose-600">Isolator</td>
+                    <td class="p-3 text-slate-500">Tidak larut dalam air</td>
+                  </tr>
+                  <tr class="hover:bg-slate-50">
+                    <td class="p-3 font-bold text-slate-800">Contoh Zat</td>
+                    <td class="p-3">NaCl, MgO, CaCl₂</td>
+                    <td class="p-3">HCl, H₂O, NH₃</td>
+                    <td class="p-3">O₂, CH₄, CO₂</td>
+                    <td class="p-3">Fe, Cu, Al, Au</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- BAGIAN 3: MINI GAME "BOND MASTER CHALLENGE"               -->
+    <!-- ========================================================= -->
+    <section id="section-game" class="hidden">
+      <!-- Layar Awal Game -->
+      <div id="game-start-screen" class="bg-white rounded-3xl p-6 sm:p-10 border border-indigo-100 shadow-lg text-center max-w-2xl mx-auto space-y-6">
+        <div class="w-20 h-20 mx-auto rounded-3xl bg-gradient-to-tr from-emerald-400 to-teal-600 text-white flex items-center justify-center shadow-lg shadow-emerald-200 animate-bounce-short">
+          <i data-lucide="trophy" class="w-10 h-10"></i>
+        </div>
+        <div class="space-y-2">
+          <span class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold uppercase tracking-wider">Tantangan Interaktif 10 Soal</span>
+          <h2 class="text-2xl sm:text-3xl font-bold text-slate-900">Bond Master Challenge</h2>
+          <p class="text-sm sm:text-base text-slate-600">
+            Uji pemahamanmu tentang ikatan kimia! Jawab 10 pertanyaan variatif secepat mungkin untuk membangun <strong>Streak Combo</strong> dan meraih gelar tertinggi!
+          </p>
+        </div>
+
+        <!-- Aturan Main Ringkas -->
+        <div class="grid grid-cols-3 gap-3 text-left bg-slate-50 p-4 rounded-2xl border border-slate-200/80">
+          <div class="flex flex-col items-center text-center p-2">
+            <i data-lucide="heart" class="w-6 h-6 text-rose-500 fill-rose-500 mb-1"></i>
+            <span class="font-display font-bold text-xs sm:text-sm text-slate-800">3 Nyawa</span>
+            <span class="text-[11px] text-slate-500">Hati-hati salah jawab</span>
+          </div>
+          <div class="flex flex-col items-center text-center p-2 border-x border-slate-200">
+            <i data-lucide="flame" class="w-6 h-6 text-orange-500 fill-orange-500 mb-1"></i>
+            <span class="font-display font-bold text-xs sm:text-sm text-slate-800">Streak Combo</span>
+            <span class="text-[11px] text-slate-500">Benar beruntun = 2x Poin</span>
+          </div>
+          <div class="flex flex-col items-center text-center p-2">
+            <i data-lucide="timer" class="w-6 h-6 text-indigo-600 mb-1"></i>
+            <span class="font-display font-bold text-xs sm:text-sm text-slate-800">25 Detik/Soal</span>
+            <span class="text-[11px] text-slate-500">Bonus kecepatan</span>
+          </div>
+        </div>
+
+        <button onclick="startQuizGame()" class="w-full sm:w-auto px-8 py-4 rounded-2xl bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-500 hover:opacity-95 text-white font-display font-bold text-lg shadow-xl shadow-indigo-200 transition transform hover:-translate-y-0.5 active:scale-95 flex items-center justify-center gap-2 mx-auto">
+          <i data-lucide="play" class="w-5 h-5 fill-current"></i> Mulai Tantangan Sekarang!
+        </button>
+      </div>
+
+      <!-- Layar Bermain Kuis -->
+      <div id="game-play-screen" class="hidden max-w-3xl mx-auto space-y-4">
+        <!-- HUD Atas: Nyawa, Nomor Soal, Combo, Timer -->
+        <div class="bg-white rounded-2xl p-4 border border-indigo-100 shadow-sm flex flex-wrap items-center justify-between gap-3">
+          <!-- Nyawa (3 Hati) -->
+          <div class="flex items-center gap-1.5" id="lives-container">
+            <!-- Diisi via JS -->
+          </div>
+
+          <!-- Nomor Soal & Streak -->
+          <div class="flex items-center gap-2">
+            <span id="question-number-badge" class="px-3 py-1 rounded-xl bg-indigo-100 text-indigo-800 font-display font-bold text-xs sm:text-sm">
+              Soal 1 / 10
+            </span>
+            <span id="streak-badge" class="hidden px-3 py-1 rounded-xl bg-orange-100 text-orange-700 font-display font-bold text-xs sm:text-sm flex items-center gap-1 animate-pulse">
+              <i data-lucide="flame" class="w-4 h-4 fill-orange-500"></i> <span id="streak-count">2</span>x Combo!
+            </span>
+          </div>
+
+          <!-- Timer -->
+          <div class="flex items-center gap-1.5 px-3 py-1 rounded-xl bg-slate-100 text-slate-800 font-display font-bold text-sm" id="timer-box">
+            <i data-lucide="clock" class="w-4 h-4 text-indigo-600"></i>
+            <span id="timer-text">25s</span>
+          </div>
+        </div>
+
+        <!-- Kartu Pertanyaan -->
+        <div class="bg-white rounded-3xl p-6 sm:p-8 border border-indigo-100 shadow-md space-y-6">
+          <div class="space-y-2">
+            <span id="question-category" class="inline-block px-3 py-1 rounded-lg bg-purple-100 text-purple-700 font-bold text-xs">
+              Kategori
+            </span>
+            <h3 id="question-text" class="text-lg sm:text-xl font-bold text-slate-900 leading-snug">
+              Memuat pertanyaan...
+            </h3>
+          </div>
+
+          <!-- Pilihan Jawaban -->
+          <div id="options-container" class="grid grid-cols-1 gap-3">
+            <!-- Diisi via JS -->
+          </div>
+
+          <!-- Kotak Pembahasan Edukatif (Muncul setelah menjawab) -->
+          <div id="explanation-box" class="hidden rounded-2xl p-4 border-2 transition-all space-y-2">
+            <div class="flex items-center gap-2 font-display font-bold text-base" id="explanation-title">
+              <!-- Diisi via JS -->
+            </div>
+            <p id="explanation-text" class="text-xs sm:text-sm leading-relaxed"></p>
+            <div class="pt-2 flex justify-end">
+              <button onclick="nextQuestion()" id="next-question-btn" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-display font-bold text-sm shadow-md transition active:scale-95 flex items-center gap-1.5">
+                Soal Berikutnya <i data-lucide="arrow-right" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Layar Hasil Akhir -->
+      <div id="game-result-screen" class="hidden bg-white rounded-3xl p-6 sm:p-10 border border-indigo-100 shadow-xl text-center max-w-2xl mx-auto space-y-6">
+        <div id="result-badge-icon" class="w-24 h-24 mx-auto rounded-3xl bg-gradient-to-tr from-amber-400 to-orange-500 text-white flex items-center justify-center shadow-lg">
+          <i data-lucide="crown" class="w-12 h-12"></i>
+        </div>
+
+        <div class="space-y-1">
+          <p class="text-xs font-bold uppercase tracking-widest text-indigo-600">Gelar Pencapaianmu</p>
+          <h2 id="result-rank-title" class="text-2xl sm:text-4xl font-bold text-slate-900">Master Ahli Kimia</h2>
+          <p id="result-subtitle" class="text-sm text-slate-600">Luar biasa! Pemahamanmu tentang ikatan kimia sangat tajam.</p>
+        </div>
+
+        <!-- Statistik Akhir -->
+        <div class="grid grid-cols-3 gap-3 bg-slate-50 p-4 rounded-2xl border border-slate-200">
+          <div>
+            <span class="text-xs text-slate-500 font-semibold block">Skor Game</span>
+            <span id="result-score" class="font-display font-bold text-xl sm:text-2xl text-indigo-700">0</span>
+          </div>
+          <div class="border-x border-slate-200">
+            <span class="text-xs text-slate-500 font-semibold block">Akurasi</span>
+            <span id="result-accuracy" class="font-display font-bold text-xl sm:text-2xl text-emerald-600">0%</span>
+          </div>
+          <div>
+            <span class="text-xs text-slate-500 font-semibold block">Max Streak</span>
+            <span id="result-streak" class="font-display font-bold text-xl sm:text-2xl text-orange-500">0x</span>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap justify-center gap-3 pt-2">
+          <button onclick="startQuizGame()" class="px-6 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-display font-bold text-sm sm:text-base shadow-md transition active:scale-95 flex items-center gap-2">
+            <i data-lucide="rotate-ccw" class="w-4 h-4"></i> Main Lagi
+          </button>
+          <button onclick="switchTab('materi')" class="px-6 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-display font-bold text-sm sm:text-base transition active:scale-95 flex items-center gap-2">
+            <i data-lucide="book-open" class="w-4 h-4"></i> Ulas Materi
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- SCRIPT LOGIKA APLIKASI -->
+  <script>
+    // ==========================================
+    // 1. SISTEM AUDIO MULTI-TRACK & BGM SEQUENCER
+    // ==========================================
+    let sfxEnabled = true;
+    let bgmEnabled = true;
+    let userInteractedAudio = false;
+    let manualVibeOverride = false;
+    let currentVibe = 'arcade'; // 'arcade' | 'synthlab' | 'boss'
+    let masterVolume = 0.65;
+
+    let audioCtx = null;
+    let masterGain = null;
+    let bgmGain = null;
+    let sfxGain = null;
+    let noiseBuffer = null;
+
+    let sequencerTimer = null;
+    let stepIndex = 0; // 0..15 (16-step pattern)
+    let barIndex = 0;
+
+    const vibeConfigs = {
+      arcade: {
+        label: 'Arcade Boost',
+        bpm: 132,
+        bassFreqs: [130.81, 130.81, 155.56, 130.81, 174.61, 174.61, 196.00, 174.61, 130.81, 130.81, 155.56, 130.81, 196.00, 196.00, 220.00, 196.00], // C3, Eb3, F3, G3, A3
+        leadFreqs: [523.25, 0, 659.25, 783.99, 698.46, 0, 587.33, 659.25, 523.25, 783.99, 0, 880.00, 783.99, 659.25, 587.33, 659.25],
+        padChords: [
+          [261.63, 329.63, 392.00], // C maj
+          [349.23, 440.00, 523.25], // F maj
+          [261.63, 329.63, 392.00], // C maj
+          [392.00, 493.88, 587.33]  // G maj
+        ],
+        leadWave: 'square',
+        bassWave: 'sawtooth',
+        filterBase: 1400,
+        filterSweep: 2200
+      },
+      synthlab: {
+        label: 'Synth Lab',
+        bpm: 118,
+        bassFreqs: [110.00, 0, 110.00, 130.81, 146.83, 0, 146.83, 164.81, 110.00, 0, 130.81, 110.00, 164.81, 0, 146.83, 130.81], // A2, C3, D3, E3
+        leadFreqs: [440.00, 523.25, 659.25, 523.25, 587.33, 659.25, 783.99, 659.25, 440.00, 523.25, 659.25, 880.00, 783.99, 659.25, 587.33, 523.25],
+        padChords: [
+          [220.00, 261.63, 329.63], // A min
+          [293.66, 349.23, 440.00], // D min
+          [220.00, 261.63, 329.63], // A min
+          [329.63, 415.30, 493.88]  // E maj
+        ],
+        leadWave: 'sawtooth',
+        bassWave: 'triangle',
+        filterBase: 950,
+        filterSweep: 1650
+      },
+      boss: {
+        label: 'Boss Battle',
+        bpm: 146,
+        bassFreqs: [146.83, 146.83, 174.61, 146.83, 196.00, 146.83, 220.00, 196.00, 146.83, 146.83, 174.61, 220.00, 233.08, 220.00, 196.00, 174.61], // D3, F3, G3, A3, Bb3
+        leadFreqs: [587.33, 698.46, 880.00, 698.46, 783.99, 880.00, 1046.50, 880.00, 587.33, 880.00, 698.46, 880.00, 932.33, 880.00, 783.99, 698.46],
+        padChords: [
+          [293.66, 349.23, 440.00], // D min
+          [392.00, 466.16, 587.33], // G min
+          [293.66, 349.23, 440.00], // D min
+          [369.99, 440.00, 554.37]  // A7 / C#
+        ],
+        leadWave: 'sawtooth',
+        bassWave: 'sawtooth',
+        filterBase: 1700,
+        filterSweep: 3200
+      }
+    };
+
+    function initAudio() {
+      try {
+        if (!audioCtx) {
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          if (!AudioContext) return;
+          audioCtx = new AudioContext();
+
+          masterGain = audioCtx.createGain();
+          masterGain.gain.value = masterVolume;
+          masterGain.connect(audioCtx.destination);
+
+          bgmGain = audioCtx.createGain();
+          bgmGain.gain.value = bgmEnabled ? 0.34 : 0.0;
+          bgmGain.connect(masterGain);
+
+          sfxGain = audioCtx.createGain();
+          sfxGain.gain.value = sfxEnabled ? 0.75 : 0.0;
+          sfxGain.connect(masterGain);
+
+          // Buffer white noise untuk snare & hi-hat sintetis
+          const sampleRate = audioCtx.sampleRate;
+          noiseBuffer = audioCtx.createBuffer(1, sampleRate * 0.5, sampleRate);
+          const output = noiseBuffer.getChannelData(0);
+          for (let i = 0; i < output.length; i++) {
+            output[i] = Math.random() * 2 - 1;
+          }
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+      } catch (e) {
+        // Abaikan jika browser memblokir audio
+      }
+    }
+
+    function unlockAndStartBGM() {
+      userInteractedAudio = true;
+      initAudio();
+      if (bgmEnabled && !sequencerTimer) {
+        startSequencer();
+      }
+    }
+
+    // Sintesis Kick Punchy
+    function triggerKick(time) {
+      if (!audioCtx || !bgmEnabled) return;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(145, time);
+      osc.frequency.exponentialRampToValueAtTime(42, time + 0.12);
+
+      gain.gain.setValueAtTime(0.65, time);
+      gain.gain.exponentialRampToValueAtTime(0.001, time + 0.15);
+
+      osc.connect(gain);
+      gain.connect(bgmGain);
+      osc.start(time);
+      osc.stop(time + 0.16);
+    }
+
+    // Sintesis Snare / Clap
+    function triggerSnare(time) {
+      if (!audioCtx || !bgmEnabled || !noiseBuffer) return;
+      const noise = audioCtx.createBufferSource();
+      noise.buffer = noiseBuffer;
+
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(1650, time);
+      filter.Q.setValueAtTime(1.1, time);
+
+      const gain = audioCtx.createGain();
+      gain.gain.setValueAtTime(0.32, time);
+      gain.gain.exponentialRampToValueAtTime(0.001, time + 0.13);
+
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(bgmGain);
+      noise.start(time);
+      noise.stop(time + 0.14);
+    }
+
+    // Sintesis Hi-Hat Crisp
+    function triggerHiHat(time, open = false) {
+      if (!audioCtx || !bgmEnabled || !noiseBuffer) return;
+      const noise = audioCtx.createBufferSource();
+      noise.buffer = noiseBuffer;
+
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = 'highpass';
+      filter.frequency.setValueAtTime(7200, time);
+
+      const duration = open ? 0.11 : 0.045;
+      const gain = audioCtx.createGain();
+      gain.gain.setValueAtTime(open ? 0.14 : 0.1, time);
+      gain.gain.exponentialRampToValueAtTime(0.001, time + duration);
+
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(bgmGain);
+      noise.start(time);
+      noise.stop(time + duration + 0.01);
+    }
+
+    // Sintesis Bassline Groovy dengan Lowpass Filter
+    function triggerBass(time, freq, stepDur, cfg) {
+      if (!audioCtx || !bgmEnabled || !freq) return;
+      const osc = audioCtx.createOscillator();
+      const filter = audioCtx.createBiquadFilter();
+      const gain = audioCtx.createGain();
+
+      osc.type = cfg.bassWave;
+      osc.frequency.setValueAtTime(freq, time);
+
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(cfg.filterBase * 0.7, time);
+      filter.frequency.exponentialRampToValueAtTime(cfg.filterBase * 0.35, time + stepDur * 0.85);
+
+      gain.gain.setValueAtTime(0.35, time);
+      gain.gain.exponentialRampToValueAtTime(0.001, time + stepDur * 0.9);
+
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(bgmGain);
+      osc.start(time);
+      osc.stop(time + stepDur);
+    }
+
+    // Sintesis Lead Melodi dengan Dynamic Filter Sweep
+    function triggerLead(time, freq, stepDur, cfg, step) {
+      if (!audioCtx || !bgmEnabled || !freq) return;
+      const osc = audioCtx.createOscillator();
+      const filter = audioCtx.createBiquadFilter();
+      const gain = audioCtx.createGain();
+
+      osc.type = cfg.leadWave;
+      osc.frequency.setValueAtTime(freq, time);
+
+      const sweepPeak = cfg.filterBase + Math.sin(step * 0.5) * (cfg.filterSweep * 0.35);
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(Math.max(450, sweepPeak), time);
+      filter.frequency.exponentialRampToValueAtTime(650, time + stepDur * 0.9);
+
+      gain.gain.setValueAtTime(0.14, time);
+      gain.gain.exponentialRampToValueAtTime(0.001, time + stepDur * 0.92);
+
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(bgmGain);
+      osc.start(time);
+      osc.stop(time + stepDur);
+    }
+
+    // Chord Pad Ringan di Awal Setiap Bar (4 ketukan / 16 step)
+    function triggerPadChord(time, chordFreqs, barDur) {
+      if (!audioCtx || !bgmEnabled || !chordFreqs) return;
+      chordFreqs.forEach(f => {
+        const osc = audioCtx.createOscillator();
+        const filter = audioCtx.createBiquadFilter();
+        const gain = audioCtx.createGain();
+
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(f, time);
+
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(900, time);
+
+        gain.gain.setValueAtTime(0.001, time);
+        gain.gain.linearRampToValueAtTime(0.055, time + 0.12);
+        gain.gain.exponentialRampToValueAtTime(0.001, time + barDur * 0.95);
+
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(bgmGain);
+        osc.start(time);
+        osc.stop(time + barDur);
+      });
+    }
+
+    function animateBeatBars(isKick, isSnare) {
+      const bars = document.querySelectorAll('.beat-bar');
+      const hBars = document.querySelectorAll('.header-beat');
+
+      bars.forEach((bar, idx) => {
+        const activeHeight = isKick
+          ? [24, 28, 20, 26, 18][idx % 5]
+          : isSnare
+          ? [14, 22, 26, 18, 22][idx % 5]
+          : [8, 14, 10, 16, 8][idx % 5];
+        bar.style.height = `${activeHeight}px`;
+      });
+
+      hBars.forEach((hb, idx) => {
+        const hh = isKick ? [14, 16, 12][idx % 3] : [6, 10, 8][idx % 3];
+        hb.style.height = `${hh}px`;
+      });
+    }
+
+    function startSequencer() {
+      stopSequencer();
+      if (!bgmEnabled || !userInteractedAudio) return;
+      initAudio();
+
+      const cfg = vibeConfigs[currentVibe] || vibeConfigs.arcade;
+      const stepDurationSec = (60 / cfg.bpm) / 4; // 16th note
+      const stepDurationMs = stepDurationSec * 1000;
+
+      stepIndex = 0;
+      barIndex = 0;
+
+      sequencerTimer = setInterval(() => {
+        if (!bgmEnabled || !audioCtx) return;
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+
+        const activeCfg = vibeConfigs[currentVibe] || vibeConfigs.arcade;
+        const now = audioCtx.currentTime + 0.02;
+        const stepDur = (60 / activeCfg.bpm) / 4;
+
+        // Chord pad tiap awal 16-step bar
+        if (stepIndex === 0) {
+          const chord = activeCfg.padChords[barIndex % activeCfg.padChords.length];
+          triggerPadChord(now, chord, stepDur * 16);
+        }
+
+        // Perkusi: Kick pada beat 0, 4, 8, 12 (+ ekstra pada Boss Battle)
+        const isKick = stepIndex % 4 === 0 || (currentVibe === 'boss' && stepIndex === 14);
+        const isSnare = stepIndex === 4 || stepIndex === 12;
+        const isOpenHat = stepIndex === 6 || stepIndex === 14;
+
+        if (isKick) triggerKick(now);
+        if (isSnare) triggerSnare(now);
+        if (stepIndex % 2 === 0 || currentVibe === 'boss') {
+          triggerHiHat(now, isOpenHat);
+        }
+
+        // Bass & Lead
+        triggerBass(now, activeCfg.bassFreqs[stepIndex], stepDur, activeCfg);
+        triggerLead(now, activeCfg.leadFreqs[stepIndex], stepDur, activeCfg, stepIndex);
+
+        animateBeatBars(isKick, isSnare);
+
+        stepIndex++;
+        if (stepIndex >= 16) {
+          stepIndex = 0;
+          barIndex++;
+        }
+      }, stepDurationMs);
+    }
+
+    function stopSequencer() {
+      if (sequencerTimer) {
+        clearInterval(sequencerTimer);
+        sequencerTimer = null;
+      }
+    }
+
+    function setMusicVibe(vibe, isManual = false) {
+      if (!vibeConfigs[vibe]) return;
+      if (isManual) {
+        manualVibeOverride = true;
+        userInteractedAudio = true;
+        playSound('click');
+      }
+
+      const vibeChanged = currentVibe !== vibe;
+      currentVibe = vibe;
+
+      ['arcade', 'synthlab', 'boss'].forEach(v => {
+        const btn = document.getElementById(`vibe-btn-${v}`);
+        if (!btn) return;
+        if (v === vibe) {
+          btn.classList.add('border-indigo-600', 'bg-indigo-50');
+          btn.classList.remove('border-slate-200');
+        } else {
+          btn.classList.remove('border-indigo-600', 'bg-indigo-50');
+          btn.classList.add('border-slate-200');
+        }
+      });
+
+      const headerVibeLabel = document.getElementById('current-vibe-label');
+      if (headerVibeLabel) {
+        headerVibeLabel.textContent = vibeConfigs[vibe].label;
+      }
+
+      const autoBadge = document.getElementById('auto-vibe-badge');
+      if (autoBadge) {
+        autoBadge.textContent = manualVibeOverride ? 'Mode Manual' : 'Auto-Boost Aktif';
+      }
+
+      if (bgmEnabled && userInteractedAudio && (vibeChanged || !sequencerTimer)) {
+        startSequencer();
+      }
+    }
+
+    function toggleBGM() {
+      userInteractedAudio = true;
+      initAudio();
+      bgmEnabled = !bgmEnabled;
+
+      const playIcon = document.getElementById('bgm-play-icon');
+      const playLabel = document.getElementById('bgm-play-label');
+      const playBtn = document.getElementById('bgm-play-btn');
+
+      if (bgmGain && audioCtx) {
+        bgmGain.gain.setTargetAtTime(bgmEnabled ? 0.34 : 0.0, audioCtx.currentTime, 0.05);
+      }
+
+      if (bgmEnabled) {
+        playIcon.setAttribute('data-lucide', 'pause');
+        playLabel.textContent = 'Pause BGM';
+        playBtn.classList.remove('bg-slate-600', 'hover:bg-slate-700');
+        playBtn.classList.add('bg-indigo-600', 'hover:bg-indigo-700');
+        startSequencer();
+        showToast(`BGM ${vibeConfigs[currentVibe].label} aktif!`, 'info');
+      } else {
+        playIcon.setAttribute('data-lucide', 'play');
+        playLabel.textContent = 'Play BGM';
+        playBtn.classList.remove('bg-indigo-600', 'hover:bg-indigo-700');
+        playBtn.classList.add('bg-slate-600', 'hover:bg-slate-700');
+        stopSequencer();
+      }
+      lucide.createIcons();
+    }
+
+    function setMasterVolume(val) {
+      userInteractedAudio = true;
+      initAudio();
+      const num = Math.max(0, Math.min(100, Number(val)));
+      masterVolume = num / 100;
+      const pctEl = document.getElementById('volume-percent');
+      if (pctEl) pctEl.textContent = `${num}%`;
+      if (masterGain && audioCtx) {
+        masterGain.gain.setTargetAtTime(masterVolume, audioCtx.currentTime, 0.03);
+      }
+    }
+
+    function toggleAudioPanel(forceState = null) {
+      userInteractedAudio = true;
+      initAudio();
+      const panel = document.getElementById('audio-panel');
+      if (!panel) return;
+      const shouldOpen = forceState !== null ? forceState : panel.classList.contains('hidden');
+      if (shouldOpen) {
+        panel.classList.remove('hidden');
+        playSound('click');
+        if (bgmEnabled && !sequencerTimer) startSequencer();
+      } else {
+        panel.classList.add('hidden');
+      }
+    }
+
+    function playSound(type, comboLevel = 1) {
+      if (!sfxEnabled) return;
+      try {
+        initAudio();
+        if (!audioCtx || !sfxGain) return;
+
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(sfxGain);
+
+        if (type === 'click') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(540, now);
+          osc.frequency.exponentialRampToValueAtTime(760, now + 0.075);
+          gain.gain.setValueAtTime(0.22, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+          osc.start(now);
+          osc.stop(now + 0.085);
+        } else if (type === 'correct') {
+          // Nada naik mengikuti level streak combo!
+          const pitchBoost = Math.min(1.45, 1 + (comboLevel - 1) * 0.07);
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(523.25 * pitchBoost, now);
+          osc.frequency.setValueAtTime(659.25 * pitchBoost, now + 0.08);
+          osc.frequency.setValueAtTime(783.99 * pitchBoost, now + 0.16);
+          osc.frequency.setValueAtTime(1046.50 * pitchBoost, now + 0.24);
+          gain.gain.setValueAtTime(0.32, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+          osc.start(now);
+          osc.stop(now + 0.44);
+        } else if (type === 'wrong') {
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(240, now);
+          osc.frequency.exponentialRampToValueAtTime(115, now + 0.32);
+          gain.gain.setValueAtTime(0.26, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+          osc.start(now);
+          osc.stop(now + 0.35);
+        } else if (type === 'transfer') {
+          // Efek energi ikatan ion yang lebih hidup
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(280, now);
+          osc.frequency.exponentialRampToValueAtTime(1120, now + 0.38);
+          gain.gain.setValueAtTime(0.28, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+          osc.start(now);
+          osc.stop(now + 0.44);
+
+          const chime = audioCtx.createOscillator();
+          const chimeGain = audioCtx.createGain();
+          chime.type = 'triangle';
+          chime.frequency.setValueAtTime(880, now + 0.38);
+          chime.frequency.setValueAtTime(1318.5, now + 0.48);
+          chimeGain.gain.setValueAtTime(0.22, now + 0.38);
+          chimeGain.gain.exponentialRampToValueAtTime(0.001, now + 0.68);
+          chime.connect(chimeGain);
+          chimeGain.connect(sfxGain);
+          chime.start(now + 0.38);
+          chime.stop(now + 0.7);
+        } else if (type === 'win') {
+          const notes = [523.25, 659.25, 783.99, 1046.50, 1318.51];
+          notes.forEach((freq, idx) => {
+            const o = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            o.type = 'triangle';
+            o.connect(g);
+            g.connect(sfxGain);
+            o.frequency.setValueAtTime(freq, now + idx * 0.09);
+            g.gain.setValueAtTime(0.28, now + idx * 0.09);
+            g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.09 + 0.38);
+            o.start(now + idx * 0.09);
+            o.stop(now + idx * 0.09 + 0.4);
+          });
+        }
+      } catch (e) {
+        // Abaikan jika browser memblokir audio
+      }
+    }
+
+    function toggleAudio() {
+      userInteractedAudio = true;
+      initAudio();
+      sfxEnabled = !sfxEnabled;
+      const icon = document.getElementById('sfx-icon');
+      const label = document.getElementById('sfx-label');
+      const btn = document.getElementById('sfx-toggle');
+
+      if (sfxGain && audioCtx) {
+        sfxGain.gain.setTargetAtTime(sfxEnabled ? 0.75 : 0.0, audioCtx.currentTime, 0.04);
+      }
+
+      if (sfxEnabled) {
+        icon.setAttribute('data-lucide', 'volume-2');
+        label.textContent = 'SFX Aktif';
+        btn.classList.remove('bg-slate-100', 'text-slate-500', 'border-slate-200');
+        btn.classList.add('bg-indigo-50', 'text-indigo-700', 'border-indigo-200');
+        playSound('click');
+      } else {
+        icon.setAttribute('data-lucide', 'volume-x');
+        label.textContent = 'SFX Mati';
+        btn.classList.add('bg-slate-100', 'text-slate-500', 'border-slate-200');
+        btn.classList.remove('bg-indigo-50', 'text-indigo-700', 'border-indigo-200');
+      }
+      lucide.createIcons();
+    }
+
+    // ==========================================
+    // 2. SISTEM XP, TOAST & NAVIGASI
+    // ==========================================
+    let totalXP = 0;
+
+    function addXP(amount, reason = '') {
+      totalXP += amount;
+      const xpEl = document.getElementById('xp-display');
+      xpEl.textContent = `${totalXP} XP`;
+      xpEl.parentElement.parentElement.classList.add('scale-105');
+      setTimeout(() => xpEl.parentElement.parentElement.classList.remove('scale-105'), 250);
+
+      if (reason) {
+        showToast(`+${amount} XP: ${reason}`, 'success');
+      }
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const bgClass = type === 'success'
+        ? 'bg-emerald-600 text-white'
+        : type === 'warning'
+        ? 'bg-amber-500 text-slate-950'
+        : 'bg-indigo-600 text-white';
+
+      toast.className = `${bgClass} px-4 py-2.5 rounded-2xl shadow-lg font-display font-semibold text-xs sm:text-sm flex items-center gap-2 transform transition-all duration-300 translate-y-4 opacity-0`;
+      toast.innerHTML = `<i data-lucide="sparkles" class="w-4 h-4 shrink-0"></i><span>${message}</span>`;
+      container.appendChild(toast);
+      lucide.createIcons();
+
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-4', 'opacity-0');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 2800);
+    }
+
+    function switchTab(tabName) {
+      unlockAndStartBGM();
+      playSound('click');
+      ['tujuan', 'materi', 'game'].forEach(t => {
+        const sec = document.getElementById(`section-${t}`);
+        const btn = document.getElementById(`tab-btn-${t}`);
+        if (t === tabName) {
+          sec.classList.remove('hidden');
+          btn.classList.add('bg-white', 'text-indigo-700', 'shadow-sm');
+          btn.classList.remove('text-slate-600');
+        } else {
+          sec.classList.add('hidden');
+          btn.classList.remove('bg-white', 'text-indigo-700', 'shadow-sm');
+          btn.classList.add('text-slate-600');
+        }
+      });
+
+      // Penyesuaian energi BGM otomatis jika siswa belum memilih vibe secara manual
+      if (!manualVibeOverride) {
+        if (tabName === 'game') {
+          setMusicVibe('boss', false);
+        } else if (tabName === 'materi') {
+          setMusicVibe('synthlab', false);
+        } else {
+          setMusicVibe('arcade', false);
+        }
+      }
+    }
+
+    // ==========================================
+    // 3. BAGIAN 1: CHECKLIST MISI BELAJAR
+    // ==========================================
+    const completedMissions = new Set();
+
+    function toggleMission(checkbox) {
+      unlockAndStartBGM();
+      const id = checkbox.dataset.id;
+      const card = checkbox.closest('.mission-card');
+
+      if (checkbox.checked) {
+        playSound('correct');
+        card.classList.add('border-emerald-400', 'bg-emerald-50/50');
+        card.classList.remove('border-slate-100', 'bg-slate-50/60');
+        if (!completedMissions.has(id)) {
+          completedMissions.add(id);
+          addXP(25, `Misi ${id} Selesai!`);
+        }
+      } else {
+        playSound('click');
+        card.classList.remove('border-emerald-400', 'bg-emerald-50/50');
+        card.classList.add('border-slate-100', 'bg-slate-50/60');
+      }
+
+      const checkedCount = document.querySelectorAll('.mission-checkbox:checked').length;
+      document.getElementById('mission-counter').textContent = `${checkedCount} / 4 Misi Selesai`;
+      document.getElementById('mission-progress-bar').style.width = `${(checkedCount / 4) * 100}%`;
+
+      if (checkedCount === 4 && typeof confetti === 'function') {
+        confetti({ particleCount: 60, spread: 60, origin: { y: 0.7 } });
+      }
+    }
+
+    // ==========================================
+    // 4. BAGIAN 2: MATERI & SIMULATOR INTERAKTIF
+    // ==========================================
+    function switchTopic(topicName) {
+      playSound('click');
+      ['kestabilan', 'ion', 'kovalen', 'logam'].forEach(t => {
+        const panel = document.getElementById(`topic-${t}`);
+        const btn = document.getElementById(`topic-btn-${t}`);
+        if (t === topicName) {
+          panel.classList.remove('hidden');
+          btn.classList.add('bg-indigo-600', 'text-white', 'shadow-sm');
+          btn.classList.remove('text-slate-600', 'hover:bg-indigo-50');
+        } else {
+          panel.classList.add('hidden');
+          btn.classList.remove('bg-indigo-600', 'text-white', 'shadow-sm');
+          btn.classList.add('text-slate-600', 'hover:bg-indigo-50');
+        }
+      });
+    }
+
+    // Data Kartu Unsur (Kestabilan)
+    const elementCardsData = [
+      { symbol: '₁₁Na', name: 'Natrium', type: 'metal', config: '2, 8, 1', val: 1, action: 'Melepas 1 e⁻ → Ion Na⁺ (2, 8) meniru Neon [Ne]' },
+      { symbol: '₁₂Mg', name: 'Magnesium', type: 'metal', config: '2, 8, 2', val: 2, action: 'Melepas 2 e⁻ → Ion Mg²⁺ (2, 8) meniru Neon [Ne]' },
+      { symbol: '₁₃Al', name: 'Aluminium', type: 'metal', config: '2, 8, 3', val: 3, action: 'Melepas 3 e⁻ → Ion Al³⁺ (2, 8) meniru Neon [Ne]' },
+      { symbol: '₇N', name: 'Nitrogen', type: 'nonmetal', config: '2, 5', val: 5, action: 'Menangkap 3 e⁻ → Ion N³⁻ (2, 8) meniru Neon [Ne]' },
+      { symbol: '₈O', name: 'Oksigen', type: 'nonmetal', config: '2, 6', val: 6, action: 'Menangkap 2 e⁻ → Ion O²⁻ (2, 8) meniru Neon [Ne]' },
+      { symbol: '₁₇Cl', name: 'Klorin', type: 'nonmetal', config: '2, 8, 7', val: 7, action: 'Menangkap 1 e⁻ → Ion Cl⁻ (2, 8, 8) meniru Argon [Ar]' },
+    ];
+
+    function renderElementCards() {
+      const container = document.getElementById('element-cards-container');
+      container.innerHTML = elementCardsData.map((el, idx) => {
+        const isMetal = el.type === 'metal';
+        const cardStyle = isMetal
+          ? 'bg-pink-50 border-pink-200 hover:border-pink-500 text-pink-950'
+          : 'bg-sky-50 border-sky-200 hover:border-sky-500 text-sky-950';
+        const badgeStyle = isMetal ? 'bg-pink-500 text-white' : 'bg-sky-500 text-white';
+
+        return `
+          <button onclick="selectElementCard(${idx})" class="p-3 rounded-2xl border-2 ${cardStyle} transition transform hover:-translate-y-1 active:scale-95 text-center shadow-sm flex flex-col items-center">
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${badgeStyle} mb-1">
+              ${isMetal ? 'Logam' : 'Nonlogam'}
+            </span>
+            <span class="font-display font-bold text-xl">${el.symbol}</span>
+            <span class="text-xs font-bold opacity-80">${el.name}</span>
+            <span class="text-[11px] mt-1 px-2 py-0.5 rounded bg-white/70 font-semibold">${el.config}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectElementCard(idx) {
+      playSound('click');
+      const el = elementCardsData[idx];
+      const box = document.getElementById('element-detail-box');
+      const isMetal = el.type === 'metal';
+      box.className = `mt-4 p-4 rounded-2xl border-2 text-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 transition-all ${
+        isMetal ? 'bg-pink-50 border-pink-300 text-pink-950' : 'bg-sky-50 border-sky-300 text-sky-950'
+      }`;
+      box.innerHTML = `
+        <div>
+          <span class="font-display font-bold text-base">${el.name} (${el.symbol}) — Konfigurasi: ${el.config}</span>
+          <p class="mt-0.5 font-medium">${el.action}</p>
+        </div>
+        <span class="px-3 py-1 rounded-xl bg-white font-display font-bold text-xs shadow-sm shrink-0">
+          Elektron Valensi: ${el.val}
+        </span>
+      `;
+    }
+
+    // Simulator Ikatan Ion (NaCl & MgO)
+    let currentIonMol = 'NaCl';
+    let isTransferred = false;
+
+    const ionData = {
+      NaCl: {
+        metalBadge: 'Logam • Golongan IA',
+        metalSym: 'Na',
+        metalInitConfig: '2, 8, 1',
+        metalFinalConfig: '2, 8',
+        metalInitStatus: 'Atom Netral (11p⁺, 11e⁻)',
+        metalFinalStatus: 'Kation Na⁺ Stabil (Oktet)',
+        nonmetalBadge: 'Nonlogam • Golongan VIIA',
+        nonmetalSym: 'Cl',
+        nonmetalInitConfig: '2, 8, 7',
+        nonmetalFinalConfig: '2, 8, 8',
+        nonmetalInitStatus: 'Atom Netral (17p⁺, 17e⁻)',
+        nonmetalFinalStatus: 'Anion Cl⁻ Stabil (Oktet)',
+        initEq: 'Na + Cl → ?',
+        finalEq: 'Na⁺ + Cl⁻ → NaCl',
+        initNarration: 'Atom <strong>Na</strong> memiliki 1 elektron valensi, sedangkan <strong>Cl</strong> memiliki 7 elektron valensi. Klik tombol di bawah untuk mentransfer elektron!',
+        finalNarration: 'Berhasil! <strong>Na</strong> melepas 1 e⁻ menjadi <strong>Na⁺</strong> dan <strong>Cl</strong> menangkap 1 e⁻ menjadi <strong>Cl⁻</strong>. Gaya tarik elektrostatis membentuk kristal ionik <strong>NaCl</strong>.',
+        electrons: 1
+      },
+      MgO: {
+        metalBadge: 'Logam • Golongan IIA',
+        metalSym: 'Mg',
+        metalInitConfig: '2, 8, 2',
+        metalFinalConfig: '2, 8',
+        metalInitStatus: 'Atom Netral (12p⁺, 12e⁻)',
+        metalFinalStatus: 'Kation Mg²⁺ Stabil (Oktet)',
+        nonmetalBadge: 'Nonlogam • Golongan VIA',
+        nonmetalSym: 'O',
+        nonmetalInitConfig: '2, 6',
+        nonmetalFinalConfig: '2, 8',
+        nonmetalInitStatus: 'Atom Netral (8p⁺, 8e⁻)',
+        nonmetalFinalStatus: 'Anion O²⁻ Stabil (Oktet)',
+        initEq: 'Mg + O → ?',
+        finalEq: 'Mg²⁺ + O²⁻ → MgO',
+        initNarration: 'Atom <strong>Mg</strong> memiliki 2 elektron valensi, sedangkan <strong>O</strong> membutuhkan 2 elektron lagi untuk oktet. Klik tombol transfer!',
+        finalNarration: 'Berhasil! <strong>Mg</strong> menyerahkan 2 e⁻ kepada <strong>O</strong> membentuk kation <strong>Mg²⁺</strong> dan anion <strong>O²⁻</strong> yang berikatan ionik kuat menjadi <strong>MgO</strong>.',
+        electrons: 2
+      }
+    };
+
+    function setIonMolecule(mol) {
+      playSound('click');
+      currentIonMol = mol;
+      ['NaCl', 'MgO'].forEach(m => {
+        const btn = document.getElementById(`btn-ion-${m}`);
+        if (m === mol) {
+          btn.classList.add('bg-indigo-600', 'text-white', 'shadow-sm');
+          btn.classList.remove('text-slate-600', 'hover:bg-white');
+        } else {
+          btn.classList.remove('bg-indigo-600', 'text-white', 'shadow-sm');
+          btn.classList.add('text-slate-600', 'hover:bg-white');
+        }
+      });
+      resetIonSim();
+    }
+
+    function resetIonSim() {
+      isTransferred = false;
+      const d = ionData[currentIonMol];
+
+      document.getElementById('ion-metal-badge').textContent = d.metalBadge;
+      document.getElementById('metal-symbol').textContent = d.metalSym;
+      document.getElementById('metal-config').textContent = d.metalInitConfig;
+      document.getElementById('metal-status').textContent = d.metalInitStatus;
+      document.getElementById('metal-shell').classList.remove('scale-75', 'border-solid');
+      document.getElementById('metal-shell').classList.add('border-dashed');
+
+      document.getElementById('ion-nonmetal-badge').textContent = d.nonmetalBadge;
+      document.getElementById('nonmetal-symbol').textContent = d.nonmetalSym;
+      document.getElementById('nonmetal-config').textContent = d.nonmetalInitConfig;
+      document.getElementById('nonmetal-status').textContent = d.nonmetalInitStatus;
+      document.getElementById('nonmetal-shell').classList.remove('border-solid');
+      document.getElementById('nonmetal-shell').classList.add('border-dashed');
+
+      document.getElementById('ion-equation').textContent = d.initEq;
+      document.getElementById('ion-narration').innerHTML = d.initNarration;
+
+      const e1 = document.getElementById('transfer-e1');
+      const e2 = document.getElementById('transfer-e2');
+      const s2 = document.getElementById('slot-e2');
+
+      e1.style.transform = 'translate(0, -50%)';
+      e2.style.transform = 'translate(0, 0)';
+
+      if (d.electrons === 2) {
+        e2.classList.remove('hidden');
+        s2.classList.remove('hidden');
+      } else {
+        e2.classList.add('hidden');
+        s2.classList.add('hidden');
+      }
+
+      const btn = document.getElementById('btn-transfer-electron');
+      btn.disabled = false;
+      btn.classList.remove('opacity-50', 'cursor-not-allowed');
+    }
+
+    function triggerElectronTransfer() {
+      unlockAndStartBGM();
+      if (isTransferred) return;
+      isTransferred = true;
+      playSound('transfer');
+
+      const d = ionData[currentIonMol];
+      const e1 = document.getElementById('transfer-e1');
+      const e2 = document.getElementById('transfer-e2');
+
+      // Animasikan perpindahan melintasi layar (responsif mobile vs desktop)
+      const isMobile = window.innerWidth < 768;
+      if (isMobile) {
+        e1.style.transform = 'translate(-55px, 235px)';
+        e2.style.transform = 'translate(-45px, 235px)';
+      } else {
+        e1.style.transform = 'translate(310px, -50%)';
+        e2.style.transform = 'translate(315px, 0px)';
+      }
+
+      setTimeout(() => {
+        document.getElementById('metal-symbol').textContent = d.electrons === 1 ? `${d.metalSym}⁺` : `${d.metalSym}²⁺`;
+        document.getElementById('metal-config').textContent = d.metalFinalConfig;
+        document.getElementById('metal-status').textContent = d.metalFinalStatus;
+        document.getElementById('metal-shell').classList.add('scale-75', 'border-solid');
+
+        document.getElementById('nonmetal-symbol').textContent = d.electrons === 1 ? `${d.nonmetalSym}⁻` : `${d.nonmetalSym}²⁻`;
+        document.getElementById('nonmetal-config').textContent = d.nonmetalFinalConfig;
+        document.getElementById('nonmetal-status').textContent = d.nonmetalFinalStatus;
+        document.getElementById('nonmetal-shell').classList.add('border-solid');
+
+        document.getElementById('ion-equation').textContent = d.finalEq;
+        document.getElementById('ion-narration').innerHTML = d.finalNarration;
+
+        const btn = document.getElementById('btn-transfer-electron');
+        btn.disabled = true;
+        btn.classList.add('opacity-50', 'cursor-not-allowed');
+
+        addXP(15, `Simulasi Ikatan Ion ${currentIonMol}`);
+      }, 750);
+    }
+
+    // Lab Struktur Lewis (Ikatan Kovalen)
+    const lewisData = {
+      H2O: {
+        title: 'Molekul Air (H₂O)',
+        type: 'Kovalen Tunggal & Polar',
+        desc: 'Atom Oksigen (6 e⁻ valensi) berikatan dengan 2 atom Hidrogen (masing-masing 1 e⁻ valensi). Terbentuk <strong>2 Pasangan Elektron Ikatan (PEI)</strong> tunggal dan <strong>2 Pasangan Elektron Bebas (PEB)</strong> pada atom O yang membuat bentuk molekulnya bengkok (polar).',
+        svg: `
+          <svg viewBox="0 0 280 180" class="w-full max-w-[280px] h-auto">
+            <!-- Lingkaran Oktet O -->
+            <circle cx="140" cy="85" r="56" fill="none" stroke="#c7d2fe" stroke-width="2" stroke-dasharray="5,4"/>
+            <!-- Lingkaran Duplet H kiri & kanan -->
+            <circle cx="72" cy="120" r="32" fill="none" stroke="#bae6fd" stroke-width="2" stroke-dasharray="4,3"/>
+            <circle cx="208" cy="120" r="32" fill="none" stroke="#bae6fd" stroke-width="2" stroke-dasharray="4,3"/>
+            <!-- Atom O -->
+            <circle cx="140" cy="85" r="22" fill="#ef4444"/>
+            <text x="140" y="92" text-anchor="middle" fill="white" font-family="Fredoka" font-size="18" font-weight="bold">O</text>
+            <!-- Atom H kiri -->
+            <circle cx="72" cy="120" r="16" fill="#0ea5e9"/>
+            <text x="72" y="126" text-anchor="middle" fill="white" font-family="Fredoka" font-size="15" font-weight="bold">H</text>
+            <!-- Atom H kanan -->
+            <circle cx="208" cy="120" r="16" fill="#0ea5e9"/>
+            <text x="208" y="126" text-anchor="middle" fill="white" font-family="Fredoka" font-size="15" font-weight="bold">H</text>
+            <!-- PEB atas O (2 pasang) -->
+            <circle cx="133" cy="52" r="4" fill="#ef4444"/><circle cx="147" cy="52" r="4" fill="#ef4444"/>
+            <circle cx="133" cy="38" r="4" fill="#ef4444"/><circle cx="147" cy="38" r="4" fill="#ef4444"/>
+            <!-- PEI kiri (1 dari O merah, 1 dari H biru) -->
+            <circle cx="106" cy="98" r="4.5" fill="#ef4444"/><circle cx="99" cy="108" r="4.5" fill="#0ea5e9"/>
+            <!-- PEI kanan -->
+            <circle cx="174" cy="98" r="4.5" fill="#ef4444"/><circle cx="181" cy="108" r="4.5" fill="#0ea5e9"/>
+            <text x="140" y="168" text-anchor="middle" fill="#475569" font-size="11" font-weight="bold">2 PEI Tunggal + 2 PEB pada O</text>
+          </svg>
+        `
+      },
+      O2: {
+        title: 'Gas Oksigen (O₂)',
+        type: 'Kovalen Rangkap Dua (Nonpolar)',
+        desc: 'Dua atom Oksigen (masing-masing 6 e⁻ valensi) saling menyumbangkan 2 elektron untuk dipakai bersama sehingga membentuk <strong>ikatan kovalen rangkap dua (O=O)</strong> agar keduanya mencapai konfigurasi oktet (8 elektron).',
+        svg: `
+          <svg viewBox="0 0 280 180" class="w-full max-w-[280px] h-auto">
+            <circle cx="105" cy="90" r="54" fill="none" stroke="#fecdd3" stroke-width="2" stroke-dasharray="5,4"/>
+            <circle cx="175" cy="90" r="54" fill="none" stroke="#fecdd3" stroke-width="2" stroke-dasharray="5,4"/>
+            <circle cx="92" cy="90" r="22" fill="#ef4444"/>
+            <text x="92" y="97" text-anchor="middle" fill="white" font-family="Fredoka" font-size="18" font-weight="bold">O</text>
+            <circle cx="188" cy="90" r="22" fill="#e11d48"/>
+            <text x="188" y="97" text-anchor="middle" fill="white" font-family="Fredoka" font-size="18" font-weight="bold">O</text>
+            <!-- 2 Pasang Elektron Ikatan di tengah (4 elektron) -->
+            <circle cx="133" cy="82" r="4.5" fill="#ef4444"/><circle cx="147" cy="82" r="4.5" fill="#e11d48"/>
+            <circle cx="133" cy="98" r="4.5" fill="#ef4444"/><circle cx="147" cy="98" r="4.5" fill="#e11d48"/>
+            <!-- PEB kiri -->
+            <circle cx="62" cy="82" r="4" fill="#ef4444"/><circle cx="62" cy="98" r="4" fill="#ef4444"/>
+            <circle cx="85" cy="58" r="4" fill="#ef4444"/><circle cx="99" cy="58" r="4" fill="#ef4444"/>
+            <!-- PEB kanan -->
+            <circle cx="218" cy="82" r="4" fill="#e11d48"/><circle cx="218" cy="98" r="4" fill="#e11d48"/>
+            <circle cx="181" cy="58" r="4" fill="#e11d48"/><circle cx="195" cy="58" r="4" fill="#e11d48"/>
+            <text x="140" y="168" text-anchor="middle" fill="#475569" font-size="11" font-weight="bold">Ikatan Rangkap Dua (O = O)</text>
+          </svg>
+        `
+      },
+      N2: {
+        title: 'Gas Nitrogen (N₂)',
+        type: 'Kovalen Rangkap Tiga (Nonpolar)',
+        desc: 'Dua atom Nitrogen (masing-masing 5 e⁻ valensi) masing-masing menyumbangkan 3 elektron untuk digunakan bersama, membentuk <strong>ikatan kovalen rangkap tiga (N≡N)</strong> yang sangat kuat dan stabil.',
+        svg: `
+          <svg viewBox="0 0 280 180" class="w-full max-w-[280px] h-auto">
+            <circle cx="105" cy="90" r="54" fill="none" stroke="#ddd6fe" stroke-width="2" stroke-dasharray="5,4"/>
+            <circle cx="175" cy="90" r="54" fill="none" stroke="#ddd6fe" stroke-width="2" stroke-dasharray="5,4"/>
+            <circle cx="90" cy="90" r="22" fill="#7c3aed"/>
+            <text x="90" y="97" text-anchor="middle" fill="white" font-family="Fredoka" font-size="18" font-weight="bold">N</text>
+            <circle cx="190" cy="90" r="22" fill="#4f46e5"/>
+            <text x="190" y="97" text-anchor="middle" fill="white" font-family="Fredoka" font-size="18" font-weight="bold">N</text>
+            <!-- 3 Pasang Elektron Ikatan di tengah (6 elektron) -->
+            <circle cx="133" cy="76" r="4.5" fill="#7c3aed"/><circle cx="147" cy="76" r="4.5" fill="#4f46e5"/>
+            <circle cx="133" cy="90" r="4.5" fill="#7c3aed"/><circle cx="147" cy="90" r="4.5" fill="#4f46e5"/>
+            <circle cx="133" cy="104" r="4.5" fill="#7c3aed"/><circle cx="147" cy="104" r="4.5" fill="#4f46e5"/>
+            <!-- PEB kiri & kanan -->
+            <circle cx="58" cy="83" r="4.5" fill="#7c3aed"/><circle cx="58" cy="97" r="4.5" fill="#7c3aed"/>
+            <circle cx="222" cy="83" r="4.5" fill="#4f46e5"/><circle cx="222" cy="97" r="4.5" fill="#4f46e5"/>
+            <text x="140" y="168" text-anchor="middle" fill="#475569" font-size="11" font-weight="bold">Ikatan Rangkap Tiga (N ≡ N)</text>
+          </svg>
+        `
+      },
+      NH4: {
+        title: 'Ion Amonium (NH₄⁺)',
+        type: 'Ikatan Kovalen Koordinasi',
+        desc: 'Pada molekul NH₃, atom N memiliki 1 pasang elektron bebas (PEB). Ketika bertemu ion H⁺ (yang tidak punya elektron), <strong>pasangan elektron ikatan berasal sepenuhnya dari atom N</strong> (ditandai elektron oranye). Inilah ikatan kovalen koordinasi!',
+        svg: `
+          <svg viewBox="0 0 280 180" class="w-full max-w-[280px] h-auto">
+            <!-- Pusat N -->
+            <circle cx="140" cy="90" r="21" fill="#6366f1"/>
+            <text x="140" y="96" text-anchor="middle" fill="white" font-family="Fredoka" font-size="17" font-weight="bold">N</text>
+            <!-- 4 Atom H -->
+            <circle cx="140" cy="28" r="14" fill="#f59e0b"/>
+            <text x="140" y="33" text-anchor="middle" fill="white" font-family="Fredoka" font-size="13" font-weight="bold">H⁺</text>
+            <circle cx="140" cy="152" r="14" fill="#0ea5e9"/>
+            <text x="140" y="157" text-anchor="middle" fill="white" font-family="Fredoka" font-size="13" font-weight="bold">H</text>
+            <circle cx="76" cy="90" r="14" fill="#0ea5e9"/>
+            <text x="76" y="95" text-anchor="middle" fill="white" font-family="Fredoka" font-size="13" font-weight="bold">H</text>
+            <circle cx="204" cy="90" r="14" fill="#0ea5e9"/>
+            <text x="204" y="95" text-anchor="middle" fill="white" font-family="Fredoka" font-size="13" font-weight="bold">H</text>
+            <!-- Ikatan Koordinasi ATAS (keduanya dari N - warna ungu/oranye) -->
+            <rect x="128" y="47" width="24" height="16" rx="6" fill="#fef3c7" stroke="#f59e0b" stroke-width="1.5"/>
+            <circle cx="135" cy="55" r="4" fill="#6366f1"/><circle cx="145" cy="55" r="4" fill="#6366f1"/>
+            <!-- Ikatan Kovalen Biasa Kiri, Kanan, Bawah -->
+            <circle cx="108" cy="85" r="4" fill="#6366f1"/><circle cx="108" cy="95" r="4" fill="#0ea5e9"/>
+            <circle cx="172" cy="85" r="4" fill="#6366f1"/><circle cx="172" cy="95" r="4" fill="#0ea5e9"/>
+            <circle cx="135" cy="123" r="4" fill="#6366f1"/><circle cx="145" cy="123" r="4" fill="#0ea5e9"/>
+            <text x="235" y="45" fill="#d97706" font-size="10" font-weight="bold">← Kovalen Koordinasi</text>
+          </svg>
+        `
+      }
+    };
+
+    function selectLewis(mol) {
+      playSound('click');
+      ['H2O', 'O2', 'N2', 'NH4'].forEach(m => {
+        const btn = document.getElementById(`lewis-btn-${m}`);
+        if (m === mol) {
+          btn.classList.add('border-indigo-600', 'bg-indigo-50');
+          btn.classList.remove('border-slate-200');
+        } else {
+          btn.classList.remove('border-indigo-600', 'bg-indigo-50');
+          btn.classList.add('border-slate-200');
+        }
+      });
+
+      const d = lewisData[mol];
+      document.getElementById('lewis-svg-container').innerHTML = d.svg;
+      document.getElementById('lewis-info-panel').innerHTML = `
+        <span class="inline-block px-3 py-1 rounded-full bg-indigo-100 text-indigo-700 font-bold text-xs">${d.type}</span>
+        <h4 class="font-display font-bold text-xl text-slate-900">${d.title}</h4>
+        <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">${d.desc}</p>
+      `;
+    }
+
+    // ==========================================
+    // 5. BAGIAN 3: MINI GAME "BOND MASTER CHALLENGE"
+    // ==========================================
+    const quizQuestions = [
+      {
+        category: 'Kestabilan Unsur',
+        question: 'Unsur X memiliki nomor atom 12. Untuk mencapai kestabilan seperti konfigurasi elektron gas mulia, unsur X cenderung...',
+        options: [
+          'Melepaskan 2 elektron membentuk ion X²⁺',
+          'Menangkap 2 elektron membentuk ion X²⁻',
+          'Melepaskan 6 elektron membentuk ion X⁶⁺',
+          'Menangkap 6 elektron membentuk ion X⁶⁻'
+        ],
+        answer: 0,
+        explanation: 'Konfigurasi elektron ₁₂X adalah 2, 8, 2 (memiliki 2 elektron valensi). Karena merupakan logam golongan IIA, ia lebih mudah melepaskan 2 elektron membentuk kation X²⁺ agar kulit terluarnya berisi 8 elektron (oktet).'
+      },
+      {
+        category: 'Ikatan Ion',
+        question: 'Pasangan unsur berikut yang akan membentuk senyawa dengan ikatan ionik adalah...',
+        options: [
+          '₆C dan ₈O',
+          '₁₉K dan ₁₇Cl',
+          '₇N dan ₁H',
+          '₁₅P dan ₁₇Cl'
+        ],
+        answer: 1,
+        explanation: 'Ikatan ion terbentuk antara unsur logam dan nonlogam. ₁₉K (2, 8, 8, 1) adalah logam alkali, sedangkan ₁₇Cl (2, 8, 7) adalah nonlogam halogen, sehingga membentuk senyawa ionik KCl.'
+      },
+      {
+        category: 'Rumus Kimia Senyawa Ion',
+        question: 'Jika unsur A (nomor atom 13) berikatan ionik dengan unsur B (nomor atom 8), rumus kimia senyawa yang terbentuk adalah...',
+        options: [
+          'AB',
+          'A₂B',
+          'A₂B₃',
+          'A₃B₂'
+        ],
+        answer: 2,
+        explanation: '₁₃A (2, 8, 3) membentuk ion A³⁺, sedangkan ₈B (2, 6) menangkap 2 elektron membentuk ion B²⁻. Untuk menyetarakan muatan (+6 dan -6), dibutuhkan 2 ion A³⁺ dan 3 ion B²⁻ sehingga rumusnya A₂B₃ (contoh: Al₂O₃).'
+      },
+      {
+        category: 'Ikatan Kovalen',
+        question: 'Pada molekul gas nitrogen (N₂, nomor atom N = 7), jenis ikatan kovalen yang terbentuk antara kedua atom N adalah...',
+        options: [
+          'Ikatan kovalen tunggal',
+          'Ikatan kovalen rangkap dua',
+          'Ikatan kovalen rangkap tiga',
+          'Ikatan kovalen koordinasi'
+        ],
+        answer: 2,
+        explanation: 'Atom ₇N memiliki konfigurasi 2, 5 (5 elektron valensi) dan membutuhkan 3 elektron tambahan untuk oktet. Maka masing-masing atom N menyumbang 3 elektron sehingga terbentuk ikatan kovalen rangkap tiga (N≡N).'
+      },
+      {
+        category: 'Kovalen Koordinasi',
+        question: 'Apa ciri utama dari ikatan kovalen koordinasi seperti yang terdapat pada ion amonium (NH₄⁺)?',
+        options: [
+          'Terjadi serah-terima elektron dari logam ke nonlogam',
+          'Pasangan elektron ikatan hanya berasal dari salah satu atom',
+          'Elektron valensi bergerak bebas membentuk lautan elektron',
+          'Terjadi antara dua atom yang memiliki keelektronegatifan sama'
+        ],
+        answer: 1,
+        explanation: 'Pada ikatan kovalen koordinasi, pasangan elektron yang digunakan bersama seluruhnya disumbangkan oleh satu atom saja (donor PEB, misalnya atom N pada NH₃ kepada ion H⁺).'
+      },
+      {
+        category: 'Kepolaran Senyawa',
+        question: 'Di antara molekul-molekul berikut, manakah yang bersifat kovalen nonpolar karena bentuk molekulnya simetris?',
+        options: [
+          'HCl (Asam Klorida)',
+          'H₂O (Air)',
+          'NH₃ (Amonia)',
+          'CH₄ (Metana)'
+        ],
+        answer: 3,
+        explanation: 'CH₄ (Metana) memiliki bentuk tetrahedral simetris tanpa pasangan elektron bebas (PEB) pada atom pusat C, sehingga resultan momen dipolnya sama dengan nol (nonpolar).'
+      },
+      {
+        category: 'Ikatan Logam',
+        question: 'Kawat tembaga (Cu) dapat ditempa menjadi lempengan tipis tanpa patah serta mampu menghantarkan arus listrik karena...',
+        options: [
+          'Kation logam dikelilingi oleh lautan elektron yang bergerak bebas',
+          'Terdapat ikatan kovalen rangkap yang sangat kuat antaratom Cu',
+          'Ion-ion Cu⁺ dan Cu⁻ saling tarik-menarik secara kaku',
+          'Atom tembaga memiliki 8 elektron valensi yang stabil'
+        ],
+        answer: 0,
+        explanation: 'Dalam ikatan logam, elektron valensi terdelokalisasi membentuk lautan elektron. Saat ditempa, lapisan kation bergeser tetapi tetap terikat oleh lautan elektron sehingga tidak pecah.'
+      },
+      {
+        category: 'Analisis Sifat Fisis',
+        question: 'Zat X memiliki titik leleh 801°C, larut dalam air, tidak menghantarkan listrik dalam wujud padat, tetapi menghantarkan listrik saat dilelehkan. Jenis ikatan dalam zat X adalah...',
+        options: [
+          'Ikatan kovalen nonpolar',
+          'Ikatan logam',
+          'Ikatan ion',
+          'Ikatan hidrogen'
+        ],
+        answer: 2,
+        explanation: 'Ciri khas senyawa ion (seperti NaCl) adalah titik leleh tinggi, padatannya isolator (ion terkunci rapat), namun lelehan dan larutannya konduktor karena ion-ionnya dapat bergerak bebas.'
+      },
+      {
+        category: 'Struktur Lewis',
+        question: 'Berapa jumlah Pasangan Elektron Bebas (PEB) yang dimiliki oleh atom pusat Oksigen pada molekul air (H₂O)?',
+        options: [
+          '0 pasang',
+          '1 pasang',
+          '2 pasang',
+          '3 pasang'
+        ],
+        answer: 2,
+        explanation: 'Atom ₈O memiliki 6 elektron valensi. Dua elektron dipakai berikatan tunggal dengan 2 atom H (2 PEI), sehingga tersisa 4 elektron atau 2 Pasangan Elektron Bebas (PEB).'
+      },
+      {
+        category: 'Penerapan Sehari-hari',
+        question: 'Gula pasir (C₁₂H₂₂O₁₁) yang dilarutkan dalam air tidak dapat menyalakan lampu uji elektrolit, sedangkan larutan garam dapur (NaCl) menyalakan lampu dengan terang. Hal ini membuktikan bahwa...',
+        options: [
+          'Gula mengandung ikatan ionik yang lemah',
+          'Gula merupakan senyawa kovalen yang tidak terionisasi dalam air',
+          'Garam dapur merupakan senyawa kovalen polar',
+          'Air murni menghantarkan listrik lebih baik daripada larutan garam'
+        ],
+        answer: 1,
+        explanation: 'Gula (sukrosa) tersusun atas unsur nonlogam (C, H, O) dengan ikatan kovalen. Saat larut dalam air, molekul gula tetap utuh (tidak terurai menjadi ion-ion bebas) sehingga bersifat nonelektrolit.'
+      }
+    ];
+
+    let currentQIdx = 0;
+    let gameScore = 0;
+    let lives = 3;
+    let streak = 0;
+    let maxStreak = 0;
+    let correctAnswersCount = 0;
+    let timerInterval = null;
+    let timeLeft = 25;
+    let questionAnswered = false;
+
+    function startQuizGame() {
+      unlockAndStartBGM();
+      if (!manualVibeOverride) {
+        setMusicVibe('boss', false);
+      }
+      playSound('click');
+      currentQIdx = 0;
+      gameScore = 0;
+      lives = 3;
+      streak = 0;
+      maxStreak = 0;
+      correctAnswersCount = 0;
+
+      document.getElementById('game-start-screen').classList.add('hidden');
+      document.getElementById('game-result-screen').classList.add('hidden');
+      document.getElementById('game-play-screen').classList.remove('hidden');
+
+      updateLivesUI();
+      loadQuestion();
+    }
+
+    function updateLivesUI() {
+      const container = document.getElementById('lives-container');
+      let html = '';
+      for (let i = 0; i < 3; i++) {
+        if (i < lives) {
+          html += `<i data-lucide="heart" class="w-5 h-5 text-rose-500 fill-rose-500 transition-transform scale-100"></i>`;
+        } else {
+          html += `<i data-lucide="heart" class="w-5 h-5 text-slate-300 transition-transform scale-90"></i>`;
+        }
+      }
+      container.innerHTML = html;
+      lucide.createIcons();
+    }
+
+    function loadQuestion() {
+      questionAnswered = false;
+      clearInterval(timerInterval);
+      timeLeft = 25;
+      updateTimerUI();
+
+      const q = quizQuestions[currentQIdx];
+      document.getElementById('question-number-badge').textContent = `Soal ${currentQIdx + 1} / ${quizQuestions.length}`;
+      document.getElementById('question-category').textContent = q.category;
+      document.getElementById('question-text').textContent = q.question;
+
+      // Update Streak Badge
+      const streakBadge = document.getElementById('streak-badge');
+      if (streak >= 2) {
+        streakBadge.classList.remove('hidden');
+        document.getElementById('streak-count').textContent = streak;
+      } else {
+        streakBadge.classList.add('hidden');
+      }
+
+      // Render Options
+      const letters = ['A', 'B', 'C', 'D'];
+      const optionsContainer = document.getElementById('options-container');
+      optionsContainer.innerHTML = q.options.map((opt, i) => `
+        <button onclick="submitAnswer(${i})" id="opt-btn-${i}"
+          class="option-btn w-full text-left p-4 rounded-2xl border-2 border-slate-200 hover:border-indigo-500 hover:bg-indigo-50/60 transition-all flex items-center gap-3.5 group active:scale-[0.99]">
+          <span class="w-8 h-8 rounded-xl bg-slate-100 group-hover:bg-indigo-600 group-hover:text-white font-display font-bold text-sm flex items-center justify-center shrink-0 transition">
+            ${letters[i]}
+          </span>
+          <span class="font-semibold text-sm sm:text-base text-slate-800">${opt}</span>
+        </button>
+      `).join('');
+
+      document.getElementById('explanation-box').classList.add('hidden');
+
+      // Start Timer
+      timerInterval = setInterval(() => {
+        timeLeft--;
+        updateTimerUI();
+        if (timeLeft <= 0) {
+          clearInterval(timerInterval);
+          handleTimeout();
+        }
+      }, 1000);
+    }
+
+    function updateTimerUI() {
+      const timerText = document.getElementById('timer-text');
+      const timerBox = document.getElementById('timer-box');
+      timerText.textContent = `${timeLeft}s`;
+      if (timeLeft <= 7) {
+        timerBox.classList.add('bg-rose-100', 'text-rose-700');
+        timerBox.classList.remove('bg-slate-100', 'text-slate-800');
+      } else {
+        timerBox.classList.remove('bg-rose-100', 'text-rose-700');
+        timerBox.classList.add('bg-slate-100', 'text-slate-800');
+      }
+    }
+
+    function handleTimeout() {
+      if (questionAnswered) return;
+      questionAnswered = true;
+      playSound('wrong');
+      lives--;
+      streak = 0;
+      updateLivesUI();
+
+      const q = quizQuestions[currentQIdx];
+      highlightAnswers(-1, q.answer);
+      showExplanation(false, 'Waktu Habis! ' + q.explanation);
+    }
+
+    function submitAnswer(selectedIdx) {
+      if (questionAnswered) return;
+      questionAnswered = true;
+      clearInterval(timerInterval);
+
+      const q = quizQuestions[currentQIdx];
+      const isCorrect = selectedIdx === q.answer;
+
+      highlightAnswers(selectedIdx, q.answer);
+
+      if (isCorrect) {
+        playSound('correct', streak + 1);
+        correctAnswersCount++;
+        streak++;
+        if (streak > maxStreak) maxStreak = streak;
+
+        const multiplier = streak >= 2 ? 2 : 1;
+        const speedBonus = timeLeft * 2;
+        const earned = (100 + speedBonus) * multiplier;
+        gameScore += earned;
+        addXP(20 * multiplier);
+
+        if (typeof confetti === 'function') {
+          confetti({ particleCount: 35, spread: 55, origin: { y: 0.75 } });
+        }
+        showExplanation(true, `Hebat! (+${earned} Poin${multiplier > 1 ? ' • 2x Combo!' : ''}) ${q.explanation}`);
+      } else {
+        playSound('wrong');
+        lives--;
+        streak = 0;
+        updateLivesUI();
+        showExplanation(false, `Kurang tepat. ${q.explanation}`);
+      }
+    }
+
+    function highlightAnswers(selectedIdx, correctIdx) {
+      const buttons = document.querySelectorAll('.option-btn');
+      buttons.forEach((btn, idx) => {
+        btn.disabled = true;
+        btn.classList.remove('hover:border-indigo-500', 'hover:bg-indigo-50/60');
+        if (idx === correctIdx) {
+          btn.classList.remove('border-slate-200');
+          btn.classList.add('border-emerald-500', 'bg-emerald-50');
+          btn.querySelector('span:first-child').classList.add('bg-emerald-500', 'text-white');
+        } else if (idx === selectedIdx) {
+          btn.classList.remove('border-slate-200');
+          btn.classList.add('border-rose-500', 'bg-rose-50');
+          btn.querySelector('span:first-child').classList.add('bg-rose-500', 'text-white');
+        } else {
+          btn.classList.add('opacity-55');
+        }
+      });
+    }
+
+    function showExplanation(isCorrect, text) {
+      const box = document.getElementById('explanation-box');
+      const title = document.getElementById('explanation-title');
+      const body = document.getElementById('explanation-text');
+      const nextBtn = document.getElementById('next-question-btn');
+
+      box.classList.remove('hidden', 'border-emerald-300', 'bg-emerald-50/80', 'text-emerald-950', 'border-rose-300', 'bg-rose-50/80', 'text-rose-950');
+
+      if (isCorrect) {
+        box.classList.add('border-emerald-300', 'bg-emerald-50/80', 'text-emerald-950');
+        title.innerHTML = `<i data-lucide="check-circle-2" class="w-5 h-5 text-emerald-600"></i> Jawaban Benar!`;
+      } else {
+        box.classList.add('border-rose-300', 'bg-rose-50/80', 'text-rose-950');
+        title.innerHTML = `<i data-lucide="x-circle" class="w-5 h-5 text-rose-600"></i> Pembahasan Kimia`;
+      }
+
+      body.textContent = text;
+
+      if (lives <= 0 || currentQIdx === quizQuestions.length - 1) {
+        nextBtn.innerHTML = `Lihat Hasil Akhir <i data-lucide="award" class="w-4 h-4"></i>`;
+      } else {
+        nextBtn.innerHTML = `Soal Berikutnya <i data-lucide="arrow-right" class="w-4 h-4"></i>`;
+      }
+      lucide.createIcons();
+    }
+
+    function nextQuestion() {
+      playSound('click');
+      if (lives <= 0 || currentQIdx >= quizQuestions.length - 1) {
+        endQuizGame();
+      } else {
+        currentQIdx++;
+        loadQuestion();
+      }
+    }
+
+    function endQuizGame() {
+      clearInterval(timerInterval);
+      document.getElementById('game-play-screen').classList.add('hidden');
+      document.getElementById('game-result-screen').classList.remove('hidden');
+
+      const answeredTotal = Math.min(currentQIdx + 1, quizQuestions.length);
+      const accuracy = Math.round((correctAnswersCount / quizQuestions.length) * 100);
+
+      let rankTitle = 'Penjelajah Atom Pemula';
+      let subtitle = 'Terus berlatih di Lab Materi agar penguasaan ikatan kimiamu makin kuat!';
+      if (accuracy >= 80) {
+        rankTitle = 'Master Ahli Kimia 🏆';
+        subtitle = 'Luar biasa! Kamu menguasai konsep kestabilan, ikatan ion, kovalen, dan logam dengan sangat baik!';
+        playSound('win');
+        if (typeof confetti === 'function') {
+          confetti({ particleCount: 100, spread: 80, origin: { y: 0.6 } });
+        }
+      } else if (accuracy >= 50) {
+        rankTitle = 'Petualang Molekul Hebat ⚗️';
+        subtitle = 'Kerja bagus! Sedikit lagi latihan untuk mencapai gelar Master Ahli Kimia.';
+        playSound('correct');
+      }
+
+      document.getElementById('result-rank-title').textContent = rankTitle;
+      document.getElementById('result-subtitle').textContent = subtitle;
+      document.getElementById('result-score').textContent = gameScore;
+      document.getElementById('result-accuracy').textContent = `${accuracy}%`;
+      document.getElementById('result-streak').textContent = `${maxStreak}x`;
+      lucide.createIcons();
+    }
+
+    // ==========================================
+    // 6. INISIALISASI SAAT HALAMAN DIMUAT
+    // ==========================================
+    window.addEventListener('DOMContentLoaded', () => {
+      lucide.createIcons();
+      renderElementCards();
+      resetIonSim();
+      selectLewis('H2O');
+      setMusicVibe('arcade', false);
+
+      // Mulai BGM secara otomatis pada interaksi pertama pengguna di halaman
+      document.addEventListener('pointerdown', () => {
+        if (!userInteractedAudio) {
+          unlockAndStartBGM();
+        }
+      }, { once: true });
+    });
+  </script>
+</body>
+</html>
